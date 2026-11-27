@@ -5,8 +5,8 @@ import { now } from '../../_shared/lib/clock';
 import {
     describeReviewDeadline,
     formatRemaining,
-    type GameweekDeadline,
     msUntilNextChange,
+    type GameweekDeadline,
 } from '../lib/review-deadline';
 import styles from './review-deadline-notice.module.css';
 
@@ -22,9 +22,12 @@ const MAX_WAIT_MS = 60 * 60 * 1000;
 export function ReviewDeadlineNotice({
     selectionGameweek,
     previousGameweek,
+    isDrawRequest = false,
 }: {
     selectionGameweek: GameweekDeadline;
     previousGameweek?: GameweekDeadline;
+    /** A new-player request goes into a draw after the deadline; it does not start scoring then. */
+    isDrawRequest?: boolean;
 }) {
     const [at, setAt] = useState(now);
     const input = { selection: selectionGameweek, previous: previousGameweek };
@@ -61,10 +64,16 @@ export function ReviewDeadlineNotice({
                 </strong>{' '}
                 (UK time)
             </span>
-            <span className={styles.line}>
-                If approved, transfers submitted before this deadline start scoring in{' '}
-                <strong className={styles.deadline}>GW{deadline.gameweek}</strong>.
-            </span>
+            {isDrawRequest ? (
+                <span className={styles.line}>
+                    Requests submitted before this deadline go into the draw made shortly after it.
+                </span>
+            ) : (
+                <span className={styles.line}>
+                    If approved, transfers submitted before this deadline start scoring in{' '}
+                    <strong className={styles.deadline}>GW{deadline.gameweek}</strong>.
+                </span>
+            )}
             {deadline.isClosingSoon ? (
                 <>
                     <span className={styles.countdown}>{formatRemaining(deadline.remainingMs)}</span>
