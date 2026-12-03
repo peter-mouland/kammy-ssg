@@ -409,6 +409,8 @@ function SelectorReview({
                   includeGameweekLimit: true,
               })
             : [];
+    // Red only when something breaks a rule; amber items alone (e.g. the club limit a draw allows) get an amber box.
+    const hasRuleProblem = journeyIssues.some((issue) => issue.severity !== 'warning');
 
     return (
         <>
@@ -465,7 +467,10 @@ function SelectorReview({
             ) : null}
 
             {journeyIssues.length > 0 ? (
-                <div className={styles.validationErrors}>
+                <section
+                    aria-label={hasRuleProblem ? 'Rule problems' : 'Things to check'}
+                    className={hasRuleProblem ? styles.validationErrors : styles.validationWarnings}
+                >
                     {journeyIssues.map((issue, index) => (
                         <div
                             key={`${issue.icon}-${issue.text}-${index}`}
@@ -474,7 +479,7 @@ function SelectorReview({
                             {issue.icon} {issue.fullMessage}
                         </div>
                     ))}
-                </div>
+                </section>
             ) : null}
 
             {isDrawRequest && playerIn ? (

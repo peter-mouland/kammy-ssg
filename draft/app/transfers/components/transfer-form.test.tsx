@@ -237,6 +237,7 @@ describe('the review step', () => {
         await reviewSakaForMartinelli();
 
         expect(screen.getByText(/Owned by Andy — this player isn't available/)).toBeDefined();
+        expect(screen.getByRole('region', { name: 'Rule problems' })).toBeDefined();
         expect((screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement).disabled).toBe(false);
     });
 
@@ -458,6 +459,34 @@ describe('a new player', () => {
             'Deadline: Tue 14/01/2025 18:00 (UK time)',
             'Requests submitted before this deadline go into the draw made shortly after it.',
         ]);
+    });
+
+    it('shows an amber-only box, not a red one, when the only issue is the club limit a draw allows', async () => {
+        // Nick already has two Arsenal players besides Martinelli, so a new Arsenal signing makes three.
+        const NEW_GUNNER = {
+            ...player(31, 'Gunner', 'wa'),
+            draft: { position: 'wa', pointsTotal: 0, pointsBreakdown: {}, isHidden: false, isNew: true },
+        } as unknown as EnhancedPlayerData;
+        const withGunner = [...players, NEW_GUNNER];
+        setNow('2025-01-10T12:00:00Z');
+        renderJourney('player-list-first', undefined, {
+            ...newPlayerProps,
+            availablePlayers: withGunner,
+            validationContext: {
+                ...(newPlayerProps.validationContext as TransferFormProps['validationContext']),
+                fplPlayersByCode: Object.fromEntries(withGunner.map((p) => [p.code, p])),
+            },
+        });
+        await pickRow('Gunner');
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+        await screen.findByRole('heading', { name: 'Select player to remove' });
+        await pickRow('Martinelli');
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+        await screen.findByRole('heading', { name: 'Review and submit' });
+
+        const box = screen.getByRole('region', { name: 'Things to check' });
+        expect(within(box).getByText(/More than 2 from this club/)).toBeDefined();
+        expect(screen.queryByRole('region', { name: 'Rule problems' })).toBeNull();
     });
 
     it('warns, in red, if the type is changed back to a normal transfer', async () => {
