@@ -6106,7 +6106,7 @@ __metadata:
     msw: "npm:2.15.0"
     react: "npm:19.2.1"
     react-dom: "npm:19.2.1"
-    react-router: "npm:7.10.1"
+    react-router: "npm:7.18.5"
     remove-unused-vars: "npm:^0.0.11"
     tsx: "npm:^4.21.0"
     typescript: "npm:^5.9.3"
@@ -7560,7 +7560,7 @@ __metadata:
     isbot: "npm:^5.1.28"
     react: "npm:19.2.1"
     react-dom: "npm:19.2.1"
-    react-router: "npm:7.10.1"
+    react-router: "npm:7.18.5"
     typescript: "npm:^5.8.3"
   languageName: unknown
   linkType: soft
@@ -10935,9 +10935,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-router@npm:7.10.1":
-  version: 7.10.1
-  resolution: "react-router@npm:7.10.1"
+"react-router@npm:7.18.5":
+  version: 7.18.5
+  resolution: "react-router@npm:7.18.5"
   dependencies:
     cookie: "npm:^1.0.1"
     set-cookie-parser: "npm:^2.6.0"
@@ -10947,7 +10947,7 @@ __metadata:
   peerDependenciesMeta:
     react-dom:
       optional: true
-  checksum: 10/0de854fe2d7d4d8f62337b829dd51fc8ce8167d8dd57e286b55ed6113a5910abe94164f47dda5f0bf2b4344abddaaf1ad6cbe87c0e63ab1ab3766155262dd7da
+  checksum: 10/e95a532085bfcf6820cc85255343c7fbba75682ac50d3c8e1e4bc1254f30b1e6e1216b61254cc44d78361a9d87cf1d745f833db88a8aae39d4809c954bb85d5a
   languageName: node
   linkType: hard
 
