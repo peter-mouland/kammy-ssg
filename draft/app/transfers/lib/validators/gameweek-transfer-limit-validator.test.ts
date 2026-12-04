@@ -71,6 +71,25 @@ describe('validateGameweekTransferLimit', () => {
         expect(result.message).toMatch(/exceed transfer limit/);
     });
 
+    it('still blocks the third TRANSFER when earlier timestamps arrive as text, as they do in the browser', () => {
+        // Loader data is serialised, so on the transfers page a transfer's timestamp is an ISO string,
+        // while the transfer being checked carries a Date from now().
+        const asText = (transfer: ProcessedTransfer) =>
+            ({ ...transfer, timestamp: transfer.timestamp.toISOString() }) as unknown as ProcessedTransfer;
+        const prior1 = asText(makeApprovedTransfer({ id: 'prior-1', timestamp: new Date('2024-01-15T07:00:00Z') }));
+        const prior2 = asText(makeApprovedTransfer({ id: 'prior-2', timestamp: new Date('2024-01-15T08:00:00Z') }));
+        const transfer = makeTransfer({
+            id: 'transfer-3',
+            transferType: 'TRANSFER',
+            playerIn: PLAYER_FREE_CB,
+            playerOut: PLAYER_MID2,
+        });
+
+        const result = validateGameweekTransferLimit(makeContext(transfer, { allGameweekTransfers: [prior1, prior2] }));
+        expect(result.passed).toBe(false);
+        expect(result.message).toMatch(/exceed transfer limit/);
+    });
+
     it('SWAP limit is tracked separately from TRANSFER limit', () => {
         // Two SWAPs already done — a TRANSFER should still be allowed
         const swap1 = makeApprovedTransfer({ id: 'swap-1', transferType: 'SWAP' });

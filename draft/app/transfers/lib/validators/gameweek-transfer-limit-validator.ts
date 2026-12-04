@@ -6,6 +6,9 @@ import type { ProcessedTransfer, TransferType } from '../../types/transfer-types
 
 // const description = 'Limit number of transfers per manager per gameweek';
 
+/** A transfer's time in ms. In the browser, loader data is serialised, so timestamps arrive as text. */
+const timeOf = (transfer: ProcessedTransfer): number => new Date(transfer.timestamp).getTime();
+
 /**
  * Validate gameweek transfer limit
  */
@@ -26,7 +29,7 @@ export function validateGameweekTransferLimit(context: TransferRuleContext): Rul
         (t) =>
             t.managerId === managerId && // this managers transfers
             t.gameweekData.fplEvent.id === currentGameweek && // this gameweek transfers
-            t.timestamp < transfer.timestamp && // before current transfer
+            timeOf(t) < timeOf(transfer) && // before current transfer
             t.id !== transfer.id, // Exclude current transfer
     );
 
