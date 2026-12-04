@@ -5,6 +5,7 @@ import type { PlayerEligibility } from '../types/transfer-form-types';
 import type { TransferRuleContext } from '../types/transfer-rule-types';
 import { formatEligibilityStatus, isGameweekLimitMessage } from './format-eligibility-status';
 import { getTransferValidationResults } from './get-transfer-validation-results';
+import { countDrawEntrants, formatRequestCount, isNewPlayer } from './new-player-draw';
 
 export function getPlayerStatusDisplay(
     validationContext: TransferRuleContext,
@@ -26,6 +27,7 @@ export function getPlayerStatusDisplay(
                 message: blockingFailures[0].message,
                 ruleId: blockingFailures[0].ruleId,
                 severity: 'blocking',
+                details: blockingFailures[0].details,
                 managerId,
                 managers,
             });
@@ -48,6 +50,7 @@ export function getPlayerStatusDisplay(
                 message: warnings[0].message,
                 ruleId: warnings[0].ruleId,
                 severity: 'warning',
+                details: warnings[0].details,
                 managerId,
                 managers,
             });
@@ -60,13 +63,14 @@ export function getPlayerStatusDisplay(
             };
         }
 
-        const { transfer } = validationContext;
-        if (transfer.transferType === 'NEW_PLAYER' && transfer.playerIn?.draft?.isNew) {
+        const { transfer, allGameweekTransfers } = validationContext;
+        if (transfer.transferType === 'NEW_PLAYER' && isNewPlayer(transfer.playerIn)) {
+            const requests = formatRequestCount(countDrawEntrants(allGameweekTransfers, transfer.playerIn.code));
             return {
                 isEligible: true,
-                reason: 'New',
+                reason: requests,
                 icon: '🎟️',
-                fullMessage: 'New to the game: request him to enter the draw',
+                fullMessage: `New to the game, so he goes to a draw: ${requests} so far`,
             };
         }
 

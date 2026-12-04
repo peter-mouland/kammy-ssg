@@ -57,6 +57,7 @@ export function getTransferJourneyIssues({
             message: result.message,
             ruleId: result.ruleId,
             severity: result.severity === 'warning' ? 'warning' : 'blocking',
+            details: result.details,
             managerId,
             managers,
         });

@@ -2,6 +2,9 @@
 
 import type { RuleValidationResult, TransferRuleContext } from '../../types/transfer-rule-types';
 
+/** Over the club limit on a New Player Request: allowed by rule 3.9, so only ever amber. */
+export const DRAW_CLUB_LIMIT_REASON = 'drawClubLimit';
+
 /**
  * Validate loan limits - managers can only have one player on loan at a time
  */
@@ -44,6 +47,7 @@ export function teamCountLimit(context: TransferRuleContext): RuleValidationResu
             severity: 'warning',
             details: {
                 teamCode: transfer.playerIn.team_code,
+                reason: DRAW_CLUB_LIMIT_REASON,
             },
         };
     }

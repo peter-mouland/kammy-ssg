@@ -18,6 +18,10 @@ const MAX_WAIT_MS = 60 * 60 * 1000;
  * a countdown in the last five minutes, and what happens once the deadline has passed,
  * whether the manager was here when it did or arrived in the five minutes after. It never
  * stops them submitting.
+ *
+ * A new-player request gets only the deadline and that the draw follows it. Draws are made by
+ * hand, at a time that can vary, so a countdown or a "deadline passed" message could mislead;
+ * how the deadline should work for draws is left to the dedicated new-player PR.
  */
 export function ReviewDeadlineNotice({
     selectionGameweek,
@@ -26,7 +30,7 @@ export function ReviewDeadlineNotice({
 }: {
     selectionGameweek: GameweekDeadline;
     previousGameweek?: GameweekDeadline;
-    /** A new-player request goes into a draw after the deadline; it does not start scoring then. */
+    /** A new-player request: no countdown, and nothing shown once the deadline has passed. */
     isDrawRequest?: boolean;
 }) {
     const [at, setAt] = useState(now);
@@ -43,23 +47,28 @@ export function ReviewDeadlineNotice({
     const deadline = describeReviewDeadline(input, at);
 
     if (deadline.state === 'passed') {
+        if (isDrawRequest) return null;
         return (
             <div role="note" aria-label="Deadline" className={`${styles.notice} ${styles.passed}`}>
                 <span className={styles.line}>
                     Deadline for GW{deadline.gameweek}: <strong>{deadline.deadlineLabel}</strong>
                 </span>
                 <span className={styles.line}>
-                    Changes submitted after the deadline will count in the following week's transfer window.
+                    {isDrawRequest
+                        ? "Requests submitted after the deadline go into next week's draw."
+                        : "Changes submitted after the deadline will count in the following week's transfer window."}
                 </span>
             </div>
         );
     }
 
+    const showCountdown = deadline.isClosingSoon && !isDrawRequest;
+
     return (
         <div role="note" aria-label="Deadline" className={styles.notice}>
             <span className={styles.line}>
                 Deadline:{' '}
-                <strong className={deadline.isClosingSoon ? styles.closingSoon : styles.deadline}>
+                <strong className={showCountdown ? styles.closingSoon : styles.deadline}>
                     {deadline.deadlineLabel}
                 </strong>{' '}
                 (UK time)
@@ -74,7 +83,7 @@ export function ReviewDeadlineNotice({
                     <strong className={styles.deadline}>GW{deadline.gameweek}</strong>.
                 </span>
             )}
-            {deadline.isClosingSoon ? (
+            {showCountdown ? (
                 <>
                     <span className={styles.countdown}>{formatRemaining(deadline.remainingMs)}</span>
                     <small className={styles.smallPrint}>
