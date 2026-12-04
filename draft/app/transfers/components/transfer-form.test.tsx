@@ -472,6 +472,24 @@ describe('a new player', () => {
         expect(within(rookieRow).getByText('0 requests')).toBeDefined();
     });
 
+    it('shows "Requested" in the player list once I have asked for him', async () => {
+        const myRequest = { ...andyRequest, id: 'nick-request', managerId: 'nick', playerOut: MARTINELLI };
+        setNow('2025-01-10T12:00:00Z');
+        renderJourney('player-list-first', undefined, {
+            ...newPlayerProps,
+            validationContext: {
+                ...(newPlayerProps.validationContext as TransferFormProps['validationContext']),
+                allGameweekTransfers: [
+                    andyRequest,
+                    myRequest,
+                ] as unknown as TransferRuleContext['allGameweekTransfers'],
+            },
+        });
+
+        const row = (await screen.findByText(/Newbie/)).closest('tr') as HTMLElement;
+        expect(within(row).getByText('Requested')).toBeDefined();
+    });
+
     it('switches the request to New Player Request when picked', async () => {
         setNow('2025-01-10T12:00:00Z');
         renderJourney('player-list-first', undefined, newPlayerProps);

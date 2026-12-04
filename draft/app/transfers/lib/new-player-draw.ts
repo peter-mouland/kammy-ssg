@@ -42,9 +42,12 @@ export function pendingDrawEntries(
             entry.transferType === 'NEW_PLAYER' &&
             entry.status === 'PENDING' &&
             entry.playerIn?.code === playerCode &&
-            (!before || (entry.id !== before.id && entry.timestamp < before.timestamp)),
+            (!before || (entry.id !== before.id && timeOf(entry) < timeOf(before))),
     );
 }
+
+/** A transfer's time in ms. In the browser, loader data is serialised, so timestamps arrive as text. */
+const timeOf = (transfer: ProcessedTransfer): number => new Date(transfer.timestamp).getTime();
 
 /** How many managers have entered the draw for a player, optionally not counting one of them. */
 export function countDrawEntrants(
