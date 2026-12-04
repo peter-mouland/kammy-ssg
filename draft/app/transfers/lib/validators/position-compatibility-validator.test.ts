@@ -43,7 +43,7 @@ describe('validatePositionCompatibility — TRANSFER', () => {
         });
         const result = validatePositionCompatibility(makeContext(transfer));
         expect(result.passed).toBe(false);
-        expect(result.message).toMatch(/not found in roster/);
+        expect(result.message).toMatch(/isn't in your squad/);
     });
 });
 
@@ -59,7 +59,7 @@ describe('validatePositionCompatibility — SWAP', () => {
         const transfer = makeTransfer({ transferType: 'SWAP', playerIn: PLAYER_MID1, playerOut: PLAYER_MID2 });
         const result = validatePositionCompatibility(makeContext(transfer));
         expect(result.passed).toBe(false);
-        expect(result.message).toMatch(/must be involve a player on the substitute bench/);
+        expect(result.message).toBe('A swap must involve the player on your bench');
     });
 
     it('blocks when positions do not match in a swap', () => {

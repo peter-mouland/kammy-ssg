@@ -42,7 +42,7 @@ describe('validateLoanLimit', () => {
         });
         const result = validateLoanLimit(makeContext(transfer, { divisionRosters: rosters }));
         expect(result.passed).toBe(false);
-        expect(result.message).toMatch(/already has a player on loan/);
+        expect(result.message).toMatch(/already have a player out on loan/);
     });
 
     it('blocks when manager roster is not found', () => {
@@ -54,6 +54,6 @@ describe('validateLoanLimit', () => {
         });
         const result = validateLoanLimit(makeContext(transfer));
         expect(result.passed).toBe(false);
-        expect(result.message).toMatch(/not found/);
+        expect(result.message).toBe("Couldn't find your squad, so this can't be checked");
     });
 });

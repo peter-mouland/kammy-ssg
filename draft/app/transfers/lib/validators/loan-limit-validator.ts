@@ -28,7 +28,7 @@ export function validateLoanLimit(context: TransferRuleContext): RuleValidationR
             ruleName: 'Loan Limit',
             passed: false,
             severity: 'blocking',
-            message: 'Manager roster not found',
+            message: "Couldn't find your squad, so this can't be checked",
         };
     }
 
@@ -44,7 +44,7 @@ export function validateLoanLimit(context: TransferRuleContext): RuleValidationR
             ruleName: 'Loan Limit',
             passed: false,
             severity: 'blocking',
-            message: `Manager already has a player on loan: ${loanedPlayerName}. Only one loan allowed at a time.`,
+            message: `You already have a player out on loan (${loanedPlayerName}) — only one loan at a time`,
             details: {
                 currentLoanedPlayer: loanedPlayerName,
                 loanedTo: onLoanSlot.player.onLoanTo,

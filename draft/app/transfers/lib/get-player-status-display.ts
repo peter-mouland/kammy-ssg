@@ -14,8 +14,7 @@ export function getPlayerStatusDisplay(
     try {
         const validationResults = getTransferValidationResults(validationContext);
 
-        // A reason specific to this player (owned, wrong position) comes before the weekly
-        // limit, which is the same for every row and would otherwise hide it.
+        // Player-specific reasons first: the weekly limit is the same on every row.
         const failures = validationResults.filter((result) => !result.passed && result.severity === 'blocking');
         const blockingFailures = [
             ...failures.filter((result) => !isGameweekLimitMessage(result.ruleId)),

@@ -240,6 +240,21 @@ describe('the review step', () => {
         expect((screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement).disabled).toBe(false);
     });
 
+    it('words other rule problems for a manager too, not as raw validator text', async () => {
+        setNow('2025-01-10T12:00:00Z');
+        renderJourney('team-first', undefined, reviewProps);
+        await pickRow('Saliba');
+        fireEvent.click(screen.getByText('Standard player transfer'));
+        fireEvent.click(await screen.findByText('Exchange players within your team'));
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+        await screen.findByRole('heading', { name: 'Select player to bring in' });
+        await pickRow('Raya');
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+        await screen.findByRole('heading', { name: 'Review and submit' });
+
+        expect(screen.getByText(/A swap must involve the player on your bench/)).toBeDefined();
+    });
+
     it('states the deadline and the gameweek an approved transfer starts scoring in', async () => {
         setNow('2025-01-10T12:00:00Z');
         await reviewSakaForMartinelli();
@@ -310,16 +325,18 @@ describe('the review step', () => {
 describe('the player list once the weekly transfers are used up', () => {
     afterEach(() => setNow(null));
 
+    const usedTransfer = (id: string) => ({
+        id,
+        managerId: 'nick',
+        transferType: 'TRANSFER',
+        status: 'PENDING',
+        timestamp: new Date('2025-01-09T10:00:00Z'),
+        gameweekData,
+    });
+    const TWO_USED = [usedTransfer('t1'), usedTransfer('t2')] as TransferRuleContext['allGameweekTransfers'];
+
     it('shows the limit against a free agent, not "Free Agent"', async () => {
         const PALMER = { ...player(20, 'Palmer', 'mid'), team_code: 8 } as EnhancedPlayerData;
-        const usedTransfer = (id: string) => ({
-            id,
-            managerId: 'nick',
-            transferType: 'TRANSFER',
-            status: 'PENDING',
-            timestamp: new Date('2025-01-09T10:00:00Z'),
-            gameweekData,
-        });
         setNow('2025-01-10T12:00:00Z');
         renderJourney('player-list-first', undefined, {
             availablePlayers: [...AVAILABLE_PLAYERS, PALMER],
@@ -330,14 +347,26 @@ describe('the player list once the weekly transfers are used up', () => {
             validationContext: {
                 ...validationContext,
                 fplPlayersByCode: Object.fromEntries([...AVAILABLE_PLAYERS, PALMER].map((p) => [p.code, p])),
-                allGameweekTransfers: [
-                    usedTransfer('t1'),
-                    usedTransfer('t2'),
-                ] as TransferRuleContext['allGameweekTransfers'],
+                allGameweekTransfers: TWO_USED,
             },
         });
 
         const palmerRow = (await screen.findByText(/Palmer/)).closest('tr') as HTMLElement;
         expect(within(palmerRow).getByText(/\/2 transfers/)).toBeDefined();
+    });
+
+    it('still shows who owns a player, not the limit, since that is the reason specific to him', async () => {
+        setNow('2025-01-10T12:00:00Z');
+        renderJourney('player-list-first', undefined, {
+            ...reviewProps,
+            validationContext: {
+                ...(reviewProps.validationContext as TransferFormProps['validationContext']),
+                allGameweekTransfers: TWO_USED,
+            },
+        });
+
+        const sakaRow = (await screen.findByText(/Saka/)).closest('tr') as HTMLElement;
+        expect(within(sakaRow).getByTitle("Owned by Andy — this player isn't available").textContent).toBe('Andy');
+        expect(within(sakaRow).queryByText(/\/2 transfers/)).toBeNull();
     });
 });

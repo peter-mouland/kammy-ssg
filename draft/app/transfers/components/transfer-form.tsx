@@ -467,7 +467,6 @@ function SelectorReview({
                         <div
                             key={`${issue.icon}-${issue.text}-${index}`}
                             className={issue.severity === 'warning' ? styles.warningIssue : styles.blockingIssue}
-                            title={issue.fullMessage}
                         >
                             {issue.icon} {issue.fullMessage}
                         </div>

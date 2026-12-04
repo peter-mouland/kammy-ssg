@@ -1,7 +1,7 @@
 /* Location: app/transfers/lib/review-deadline.test.ts */
 
 import { describe, expect, it } from 'vitest';
-import { describeReviewDeadline, formatRemaining, formatUkDeadline } from './review-deadline';
+import { describeReviewDeadline, formatRemaining, formatUkDeadline, msUntilNextChange } from './review-deadline';
 
 /**
  * What the review step says about the deadline: which gameweek an approved transfer starts
@@ -94,5 +94,27 @@ describe('once the deadline has passed', () => {
 describe('time left', () => {
     it('drops the minutes under a minute', () => {
         expect(formatRemaining(9_400)).toBe('9s left');
+    });
+});
+
+describe('when the notice next needs to change', () => {
+    const MINUTE = 60 * 1000;
+
+    it('is when the countdown starts, while the deadline is far off', () => {
+        expect(msUntilNextChange({ submission: GW21 }, new Date('2025-01-14T17:00:00Z'))).toBe(55 * MINUTE);
+    });
+
+    it('is every second during the countdown', () => {
+        expect(msUntilNextChange({ submission: GW21 }, new Date('2025-01-14T17:58:00Z'))).toBe(1000);
+    });
+
+    it('is when the five minutes after the last deadline are up', () => {
+        expect(msUntilNextChange({ submission: GW22, previous: GW21 }, new Date('2025-01-14T18:02:00Z'))).toBe(
+            3 * MINUTE + 1,
+        );
+    });
+
+    it('is never, once the deadline has passed with the review open', () => {
+        expect(msUntilNextChange({ submission: GW21 }, new Date('2025-01-14T18:00:01Z'))).toBeNull();
     });
 });
