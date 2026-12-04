@@ -98,6 +98,18 @@ describe('newPlayerType — entering the same draw twice', () => {
         expect(result.message).toBe("You've already entered the draw for this player");
     });
 
+    it('still says so when timestamps arrive as text, as they do in the page data', () => {
+        // Loader data is serialised, so in the browser a transfer's timestamp is an ISO string.
+        const asText = (transfer: ReturnType<typeof requestBy>) =>
+            ({ ...transfer, timestamp: transfer.timestamp.toISOString() }) as unknown as typeof transfer;
+        const result = newPlayerType(
+            makeContext(tryAgain, { allGameweekTransfers: [asText(requestBy(MGR1, '2024-01-14T10:00:00Z'))] }),
+        );
+
+        expect(result.passed).toBe(false);
+        expect(result.message).toBe("You've already entered the draw for this player");
+    });
+
     it('lets me in when only another manager has asked', () => {
         const result = newPlayerType(
             makeContext(tryAgain, { allGameweekTransfers: [requestBy(MGR2, '2024-01-14T11:00:00Z')] }),
