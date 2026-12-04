@@ -1,12 +1,17 @@
-// app/transfers/components/review-deadline-notice.tsx
+/* Location: app/transfers/components/review-deadline-notice.tsx */
 
 import { useEffect, useState } from 'react';
 import { now } from '../../_shared/lib/clock';
-import { describeReviewDeadline, formatRemaining, type SubmissionGameweek } from '../lib/review-deadline';
+import {
+    describeReviewDeadline,
+    formatRemaining,
+    msUntilNextChange,
+    type SubmissionGameweek,
+} from '../lib/review-deadline';
 import styles from './review-deadline-notice.module.css';
 
-/** How often the countdown, and the switch to "passed", catch up with the clock. */
-const TICK_MS = 1000;
+/** The longest wait between checks, so a sleeping device catches up within the hour. */
+const MAX_WAIT_MS = 60 * 60 * 1000;
 
 /**
  * The deadline on the review step: which gameweek an approved transfer starts scoring in,
@@ -22,13 +27,17 @@ export function ReviewDeadlineNotice({
     previousGameweek?: SubmissionGameweek;
 }) {
     const [at, setAt] = useState(now);
+    const input = { submission: submissionGameweek, previous: previousGameweek };
+    const waitMs = msUntilNextChange(input, at);
 
+    // Re-render only when the notice would change: each second in the countdown, otherwise not at all.
     useEffect(() => {
-        const timer = setInterval(() => setAt(now()), TICK_MS);
-        return () => clearInterval(timer);
-    }, []);
+        if (waitMs === null) return;
+        const timer = setTimeout(() => setAt(now()), Math.min(waitMs, MAX_WAIT_MS));
+        return () => clearTimeout(timer);
+    }, [at, waitMs]);
 
-    const deadline = describeReviewDeadline({ submission: submissionGameweek, previous: previousGameweek }, at);
+    const deadline = describeReviewDeadline(input, at);
 
     if (deadline.state === 'passed') {
         return (

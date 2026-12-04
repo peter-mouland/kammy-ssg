@@ -67,18 +67,19 @@ export function formatRemaining(ms: number): string {
     return minutes > 0 ? `${minutes}m ${seconds}s left` : `${seconds}s left`;
 }
 
-export function describeReviewDeadline(
-    {
-        submission,
-        previous,
-    }: {
-        /** The gameweek open when the page loaded: the one a request sent then counts towards. */
-        submission: SubmissionGameweek;
-        /** The gameweek before it, whose deadline has already gone. None before GW1. */
-        previous?: SubmissionGameweek;
-    },
-    at: Date,
-): ReviewDeadline {
+export interface ReviewDeadlineInput {
+    /** The gameweek open when the page loaded: the one a request sent then counts towards. */
+    submission: SubmissionGameweek;
+    /** The gameweek before it, whose deadline has already gone. None before GW1. */
+    previous?: SubmissionGameweek;
+}
+
+const msSincePrevious = ({ previous }: ReviewDeadlineInput, at: Date): number =>
+    previous ? at.getTime() - new Date(previous.deadline).getTime() : Number.POSITIVE_INFINITY;
+
+const isJustPassed = (sincePreviousMs: number): boolean => sincePreviousMs >= 0 && sincePreviousMs <= JUST_PASSED_MS;
+
+export function describeReviewDeadline({ submission, previous }: ReviewDeadlineInput, at: Date): ReviewDeadline {
     const { gameweek, deadline } = submission;
     const deadlineLabel = formatUkDeadline(deadline);
     const remainingMs = new Date(deadline).getTime() - at.getTime();
@@ -89,8 +90,7 @@ export function describeReviewDeadline(
     }
 
     // The page was opened just after a deadline: say it has gone before offering the next.
-    const sincePreviousMs = previous ? at.getTime() - new Date(previous.deadline).getTime() : Number.POSITIVE_INFINITY;
-    if (previous && sincePreviousMs >= 0 && sincePreviousMs <= JUST_PASSED_MS) {
+    if (previous && isJustPassed(msSincePrevious({ submission, previous }, at))) {
         return { state: 'passed', gameweek: previous.gameweek, deadlineLabel: formatUkDeadline(previous.deadline) };
     }
 
@@ -101,4 +101,20 @@ export function describeReviewDeadline(
         remainingMs,
         isClosingSoon: remainingMs <= CLOSING_SOON_MS,
     };
+}
+
+/**
+ * How long until what the notice says next changes, so it re-renders only then: when the
+ * countdown starts, every second during it, and when the five minutes after a deadline end.
+ * Null once the deadline has passed with the review open, since nothing changes after that.
+ */
+export function msUntilNextChange(input: ReviewDeadlineInput, at: Date): number | null {
+    const remainingMs = new Date(input.submission.deadline).getTime() - at.getTime();
+    if (remainingMs <= 0) return null;
+
+    const sincePreviousMs = msSincePrevious(input, at);
+    if (isJustPassed(sincePreviousMs)) return JUST_PASSED_MS - sincePreviousMs + 1;
+
+    if (remainingMs <= CLOSING_SOON_MS) return 1000;
+    return remainingMs - CLOSING_SOON_MS;
 }
