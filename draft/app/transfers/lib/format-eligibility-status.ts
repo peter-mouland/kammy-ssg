@@ -1,6 +1,9 @@
 // app/transfers/lib/format-eligibility-status.ts
 
 import type { ManagerId, UserTeamsSheetData } from '../../_shared/types/league-types';
+import { NEW_PLAYER_REASONS } from './validators/new-player-validator';
+import { DRAW_CLUB_LIMIT_REASON } from './validators/team-count-validator';
+
 export type EligibilitySeverity = 'blocking' | 'warning' | 'success' | 'info';
 
 export interface FormattedEligibilityStatus {
@@ -11,6 +14,17 @@ export interface FormattedEligibilityStatus {
 }
 
 const GAMEWEEK_RULE_ID = 'transfer-limit-per-gameweek';
+
+/**
+ * New-player rules, recognised by rule and reason rather than by wording, so rewording a
+ * message never changes the display. Severity comes from the result itself.
+ */
+const DISPLAY_BY_RULE_AND_REASON: Record<string, { text: string; icon: string }> = {
+    [`newPlayerType:${NEW_PLAYER_REASONS.drawOnly}`]: { text: 'Draw only', icon: '🎟️' },
+    [`newPlayerType:${NEW_PLAYER_REASONS.notNew}`]: { text: 'Not new', icon: '🚫' },
+    [`newPlayerType:${NEW_PLAYER_REASONS.alreadyEntered}`]: { text: 'Requested', icon: '🎟️' },
+    [`teamCountLimit:${DRAW_CLUB_LIMIT_REASON}`]: { text: 'Max 2 per club', icon: '⚠️' },
+};
 
 export function getManagerDisplayName(managers: UserTeamsSheetData[], managerId: ManagerId): string {
     return managers.find((manager) => manager.userId === managerId)?.userName ?? managerId;
@@ -24,16 +38,24 @@ export function formatEligibilityStatus({
     message,
     ruleId,
     severity = 'blocking',
+    details,
     managerId,
     managers,
 }: {
     message: string;
     ruleId?: string;
     severity?: 'blocking' | 'warning';
+    /** The result's details; a `reason` here identifies the new-player rules. */
+    details?: Record<string, unknown>;
     managerId: ManagerId;
     managers: UserTeamsSheetData[];
 }): FormattedEligibilityStatus {
     const normalizedMessage = message.replace(/^⚠️\s*/, '');
+
+    const byReason = DISPLAY_BY_RULE_AND_REASON[`${ruleId}:${details?.reason}`];
+    if (byReason) {
+        return { ...byReason, severity, fullMessage: normalizedMessage };
+    }
     const currentManagerName = getManagerDisplayName(managers, managerId);
 
     if (normalizedMessage === 'Already in your team') {
@@ -53,23 +75,6 @@ export function formatEligibilityStatus({
             severity: teamCountSeverity,
             fullMessage: normalizedMessage,
         };
-    }
-
-    // Rule 3.9: over the club limit is allowed for a draw entry, so this is only ever amber.
-    if (normalizedMessage.startsWith('More than 2 from this club')) {
-        return { text: 'Max 2 per club', icon: '⚠️', severity: 'warning', fullMessage: normalizedMessage };
-    }
-
-    if (normalizedMessage === 'New players go to a draw — choose New Player Request') {
-        return { text: 'Draw only', icon: '🎟️', severity: 'blocking', fullMessage: normalizedMessage };
-    }
-
-    if (normalizedMessage === 'Not a new player — use Transfer') {
-        return { text: 'Not new', icon: '🚫', severity: 'blocking', fullMessage: normalizedMessage };
-    }
-
-    if (normalizedMessage === "You've already entered the draw for this player") {
-        return { text: 'Requested', icon: '🎟️', severity: 'blocking', fullMessage: normalizedMessage };
     }
 
     const ownedByMatch = normalizedMessage.match(/^Owned by (.+?) — /);

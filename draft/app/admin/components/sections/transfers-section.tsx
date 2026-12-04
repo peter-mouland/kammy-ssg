@@ -21,6 +21,10 @@ import { AdminSection } from '../layout/admin-section';
 import { AdminMessage } from '../ui/admin-message';
 import styles from './transfers-section.module.css';
 
+/** Badge wording: a New Player Request reads "Pending Draw"; the others read as they stand. */
+const recommendationLabel = (recommendation: string): string =>
+    recommendation === 'PENDING_DRAW' ? 'Pending Draw' : recommendation;
+
 interface TransfersSectionProps {
     divisions: DivisionSheetData[];
     transfersData?: Record<string, TransferAdminOverviewData>;
@@ -205,7 +209,7 @@ function GameweekTransfersSection({
                     <span
                         className={`${styles.recommendation_badge} ${styles[`rec_${item.validation.recommendation.toLowerCase()}`]}`}
                     >
-                        {item.validation.recommendation}
+                        {recommendationLabel(item.validation.recommendation)}
                     </span>
                 </RecommendationTooltip>
             ),

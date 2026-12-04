@@ -384,7 +384,18 @@ describe('a new player', () => {
         team_code: 9,
         draft: { position: 'wa', pointsTotal: 0, pointsBreakdown: {}, isHidden: false, isNew: true },
     } as unknown as EnhancedPlayerData;
-    const players = [...AVAILABLE_PLAYERS, MARTINELLI, NEWBIE];
+    /** Also new, and an Arsenal player: Nick already has two besides Martinelli, so he would make three. */
+    const NEW_GUNNER = {
+        ...player(31, 'Gunner', 'wa'),
+        draft: { position: 'wa', pointsTotal: 0, pointsBreakdown: {}, isHidden: false, isNew: true },
+    } as unknown as EnhancedPlayerData;
+    /** New, nobody has asked for him, and no club issue for Nick. */
+    const ROOKIE = {
+        ...player(32, 'Rookie', 'wa'),
+        team_code: 9,
+        draft: { position: 'wa', pointsTotal: 0, pointsBreakdown: {}, isHidden: false, isNew: true },
+    } as unknown as EnhancedPlayerData;
+    const players = [...AVAILABLE_PLAYERS, MARTINELLI, NEWBIE, NEW_GUNNER, ROOKIE];
     const andyRequest = {
         id: 'andy-request',
         managerId: 'andy',
@@ -395,10 +406,10 @@ describe('a new player', () => {
         timestamp: new Date('2025-01-09T10:00:00Z'),
         gameweekData: GW21,
     };
-    /** Andy has asked for Newbie, so his pending request shows him in Andy's squad. */
+    /** Andy has asked for Newbie. A request is only a name in the draw, so Andy's squad is unchanged. */
     const rosters = {
         nick: { roster: { ...roster, wa_0: slot(MARTINELLI) } },
-        andy: { roster: { wa_0: slot(NEWBIE) } },
+        andy: { roster: { wa_0: slot(SAKA) } },
     } as unknown as RosterByManagerId;
     const newPlayerProps: Partial<TransferFormProps> = {
         ...reviewProps,
@@ -428,14 +439,16 @@ describe('a new player', () => {
         await screen.findByRole('heading', { name: 'Review and submit' });
     }
 
-    it('shows as a draw in the player list, not as owned by a manager who has only asked for him', async () => {
+    it('shows how many managers have asked for him in the player list, not who has', async () => {
         setNow('2025-01-10T12:00:00Z');
         renderJourney('player-list-first', undefined, newPlayerProps);
 
-        const row = (await screen.findByText(/Newbie/)).closest('tr') as HTMLElement;
-        // The name already carries a "New" chip; this is the Status cell, found by its tooltip.
-        expect(within(row).getByTitle('New to the game: request him to enter the draw').textContent).toBe('New');
-        expect(within(row).queryByText('Andy')).toBeNull();
+        const newbieRow = (await screen.findByText(/Newbie/)).closest('tr') as HTMLElement;
+        expect(within(newbieRow).getByText('1 request')).toBeDefined();
+        expect(within(newbieRow).queryByText('Andy')).toBeNull();
+
+        const rookieRow = screen.getByText(/Rookie/).closest('tr') as HTMLElement;
+        expect(within(rookieRow).getByText('0 requests')).toBeDefined();
     });
 
     it('switches the request to New Player Request when picked', async () => {
@@ -453,7 +466,7 @@ describe('a new player', () => {
         const panel = screen.getByRole('note', { name: 'New player draw' });
         expect(within(panel).getByText('This is a request for a draw')).toBeDefined();
         expect(panel.textContent).toContain('1 other manager has asked for him.');
-        expect(panel.textContent).toContain("If you win, it uses one of next week's two transfers");
+        expect(panel.textContent).toContain("If you win, it uses one of next week's 2 transfers");
         expect(screen.queryByText(/Owned by/)).toBeNull();
         expect(deadlineLines()).toEqual([
             'Deadline: Tue 14/01/2025 18:00 (UK time)',
@@ -462,21 +475,8 @@ describe('a new player', () => {
     });
 
     it('shows an amber-only box, not a red one, when the only issue is the club limit a draw allows', async () => {
-        // Nick already has two Arsenal players besides Martinelli, so a new Arsenal signing makes three.
-        const NEW_GUNNER = {
-            ...player(31, 'Gunner', 'wa'),
-            draft: { position: 'wa', pointsTotal: 0, pointsBreakdown: {}, isHidden: false, isNew: true },
-        } as unknown as EnhancedPlayerData;
-        const withGunner = [...players, NEW_GUNNER];
         setNow('2025-01-10T12:00:00Z');
-        renderJourney('player-list-first', undefined, {
-            ...newPlayerProps,
-            availablePlayers: withGunner,
-            validationContext: {
-                ...(newPlayerProps.validationContext as TransferFormProps['validationContext']),
-                fplPlayersByCode: Object.fromEntries(withGunner.map((p) => [p.code, p])),
-            },
-        });
+        renderJourney('player-list-first', undefined, newPlayerProps);
         await pickRow('Gunner');
         fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
         await screen.findByRole('heading', { name: 'Select player to remove' });
@@ -487,6 +487,23 @@ describe('a new player', () => {
         const box = screen.getByRole('region', { name: 'Things to check' });
         expect(within(box).getByText(/More than 2 from this club/)).toBeDefined();
         expect(screen.queryByRole('region', { name: 'Rule problems' })).toBeNull();
+    });
+
+    it('shows no countdown and no "deadline passed" message, since draw timing is set by hand', async () => {
+        setNow('2025-01-14T17:59:58Z');
+        await reviewNewbieForMartinelli();
+
+        expect(deadlineLines()).toEqual([
+            'Deadline: Tue 14/01/2025 18:00 (UK time)',
+            'Requests submitted before this deadline go into the draw made shortly after it.',
+        ]);
+        expect(screen.queryByText(/left$/)).toBeNull();
+        expect(screen.queryByText(/Timer runs from your device clock/)).toBeNull();
+
+        setNow('2025-01-14T18:00:01Z');
+
+        await waitFor(() => expect(screen.queryByRole('note', { name: 'Deadline' })).toBeNull(), { timeout: 2500 });
+        expect(screen.queryByText(/Changes submitted after the deadline/)).toBeNull();
     });
 
     it('warns, in red, if the type is changed back to a normal transfer', async () => {

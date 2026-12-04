@@ -23,7 +23,7 @@ import type { RosterByManagerId } from '../../teams';
 import { getGameweekLimitStatus } from '../lib/get-gameweek-limit-status';
 import { getPlayerOwnership } from '../lib/get-player-ownership';
 import { getTransferJourneyIssues } from '../lib/get-transfer-journey-issues';
-import { countOtherDrawRequests, typeForPlayerIn } from '../lib/new-player-draw';
+import { countDrawEntrants, isNewPlayer, typeForPlayerIn } from '../lib/new-player-draw';
 import {
     type AvailabilityByCode,
     type AvailabilitySnapshot,
@@ -385,7 +385,7 @@ function SelectorReview({
 }: SelectorReviewProps) {
     const playerOutFpl = playerSelection.playerOut ? playersByCode[playerSelection.playerOut.playerCode] : null;
     const playerIn = playerSelection.playerIn;
-    const isDrawRequest = transferType === 'NEW_PLAYER' && playerIn?.draft?.isNew === true;
+    const isDrawRequest = transferType === 'NEW_PLAYER' && isNewPlayer(playerIn);
 
     const journeyIssues =
         playerSelection.playerOut && playerIn && playerOutFpl
@@ -484,11 +484,9 @@ function SelectorReview({
 
             {isDrawRequest && playerIn ? (
                 <NewPlayerDrawPanel
-                    otherRequests={countOtherDrawRequests(
-                        validationContext.allGameweekTransfers,
-                        playerIn.code,
-                        selectedManager,
-                    )}
+                    otherRequests={countDrawEntrants(validationContext.allGameweekTransfers, playerIn.code, {
+                        except: selectedManager,
+                    })}
                 />
             ) : null}
 

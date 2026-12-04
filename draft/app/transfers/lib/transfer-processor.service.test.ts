@@ -63,3 +63,24 @@ describe('loan lifecycle', () => {
         expect(() => teamCountLimit(makeContext(nextTransfer, { divisionRosters: rosters }))).not.toThrow();
     });
 });
+
+/**
+ * A New Player request only puts a manager's name in a draw. Whoever wins gets a separate
+ * transfer, added after the draw, so the request itself never changes a squad, whatever its status.
+ */
+describe('a New Player request', () => {
+    for (const status of ['PENDING', 'APPROVED', 'REJECTED'] as const) {
+        it(`changes nobody's squad when ${status.toLowerCase()}`, async () => {
+            const rosters = makeDivisionRosters();
+            const before = JSON.stringify(rosters);
+
+            const result = await applyIndividualTransfer(
+                rosters,
+                makeTransfer({ transferType: 'NEW_PLAYER', status, playerIn: PLAYER_FREE_MID, playerOut: PLAYER_MID1 }),
+            );
+
+            expect(result).toBeNull();
+            expect(JSON.stringify(rosters)).toBe(before);
+        });
+    }
+});

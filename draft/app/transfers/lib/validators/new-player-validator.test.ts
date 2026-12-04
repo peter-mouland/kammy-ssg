@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { EnhancedPlayerData } from '../../../_shared/types/player-types';
-import { makeContext, makePlayer, makeTransfer, PLAYER_FREE_MID, PLAYER_MID1 } from './fixtures';
+import {
+    MGR1,
+    MGR2,
+    makeContext,
+    makePlayer,
+    makeTransfer,
+    PLAYER_FREE_MID,
+    PLAYER_MID1,
+    PLAYER_MID2,
+} from './fixtures';
 import { newPlayerType } from './new-player-validator';
 
 /**
@@ -59,5 +68,56 @@ describe('newPlayerType', () => {
             const transfer = makeTransfer({ transferType, playerIn: NEW_MID, playerOut: PLAYER_MID1 });
             expect(newPlayerType(makeContext(transfer)).passed).toBe(true);
         }
+    });
+});
+
+describe('newPlayerType — entering the same draw twice', () => {
+    const requestBy = (managerId: string, at: string, status: 'PENDING' | 'REJECTED' = 'PENDING') =>
+        makeTransfer({
+            id: `request-${managerId}-${at}`,
+            managerId,
+            status,
+            transferType: 'NEW_PLAYER',
+            playerIn: NEW_MID,
+            playerOut: PLAYER_MID1,
+            timestamp: new Date(at),
+        });
+    const tryAgain = makeTransfer({ transferType: 'NEW_PLAYER', playerIn: NEW_MID, playerOut: PLAYER_MID2 });
+
+    it('says so when I asked first and another manager asked after me', () => {
+        const result = newPlayerType(
+            makeContext(tryAgain, {
+                allGameweekTransfers: [
+                    requestBy(MGR1, '2024-01-14T10:00:00Z'),
+                    requestBy(MGR2, '2024-01-14T11:00:00Z'),
+                ],
+            }),
+        );
+
+        expect(result.passed).toBe(false);
+        expect(result.message).toBe("You've already entered the draw for this player");
+    });
+
+    it('lets me in when only another manager has asked', () => {
+        const result = newPlayerType(
+            makeContext(tryAgain, { allGameweekTransfers: [requestBy(MGR2, '2024-01-14T11:00:00Z')] }),
+        );
+
+        expect(result.passed).toBe(true);
+    });
+
+    it('does not count my request against itself', () => {
+        const mine = requestBy(MGR1, '2024-01-14T10:00:00Z');
+        const result = newPlayerType(makeContext(mine, { allGameweekTransfers: [mine] }));
+
+        expect(result.passed).toBe(true);
+    });
+
+    it('ignores my earlier request once it has been rejected', () => {
+        const result = newPlayerType(
+            makeContext(tryAgain, { allGameweekTransfers: [requestBy(MGR1, '2024-01-14T10:00:00Z', 'REJECTED')] }),
+        );
+
+        expect(result.passed).toBe(true);
     });
 });
