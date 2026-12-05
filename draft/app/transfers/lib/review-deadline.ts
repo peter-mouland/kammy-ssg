@@ -18,7 +18,7 @@ export const CLOSING_SOON_MS = 5 * 60 * 1000;
 /** How long after a deadline the review step still says it has just passed. */
 export const JUST_PASSED_MS = 5 * 60 * 1000;
 
-export interface SubmissionGameweek {
+export interface GameweekDeadline {
     gameweek: number;
     /** FPL's `deadline_time`: an ISO string, or a Date once it has been through Firestore. */
     deadline: string | Date;
@@ -68,10 +68,10 @@ export function formatRemaining(ms: number): string {
 }
 
 export interface ReviewDeadlineInput {
-    /** The gameweek open when the page loaded: the one a request sent then counts towards. */
-    submission: SubmissionGameweek;
+    /** The selection gameweek (see the glossary in architecture.md) when the page loaded: the one a request sent then counts towards. */
+    selection: GameweekDeadline;
     /** The gameweek before it, whose deadline has already gone. None before GW1. */
-    previous?: SubmissionGameweek;
+    previous?: GameweekDeadline;
 }
 
 const msSincePrevious = ({ previous }: ReviewDeadlineInput, at: Date): number =>
@@ -79,8 +79,8 @@ const msSincePrevious = ({ previous }: ReviewDeadlineInput, at: Date): number =>
 
 const isJustPassed = (sincePreviousMs: number): boolean => sincePreviousMs >= 0 && sincePreviousMs <= JUST_PASSED_MS;
 
-export function describeReviewDeadline({ submission, previous }: ReviewDeadlineInput, at: Date): ReviewDeadline {
-    const { gameweek, deadline } = submission;
+export function describeReviewDeadline({ selection, previous }: ReviewDeadlineInput, at: Date): ReviewDeadline {
+    const { gameweek, deadline } = selection;
     const deadlineLabel = formatUkDeadline(deadline);
     const remainingMs = new Date(deadline).getTime() - at.getTime();
 
@@ -90,7 +90,7 @@ export function describeReviewDeadline({ submission, previous }: ReviewDeadlineI
     }
 
     // The page was opened just after a deadline: say it has gone before offering the next.
-    if (previous && isJustPassed(msSincePrevious({ submission, previous }, at))) {
+    if (previous && isJustPassed(msSincePrevious({ selection, previous }, at))) {
         return { state: 'passed', gameweek: previous.gameweek, deadlineLabel: formatUkDeadline(previous.deadline) };
     }
 
@@ -109,7 +109,7 @@ export function describeReviewDeadline({ submission, previous }: ReviewDeadlineI
  * Null once the deadline has passed with the review open, since nothing changes after that.
  */
 export function msUntilNextChange(input: ReviewDeadlineInput, at: Date): number | null {
-    const remainingMs = new Date(input.submission.deadline).getTime() - at.getTime();
+    const remainingMs = new Date(input.selection.deadline).getTime() - at.getTime();
     if (remainingMs <= 0) return null;
 
     const sincePreviousMs = msSincePrevious(input, at);

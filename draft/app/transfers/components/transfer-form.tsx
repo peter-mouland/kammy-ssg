@@ -28,7 +28,7 @@ import {
     type AvailabilitySnapshot,
     describeAvailabilityAsOf,
 } from '../lib/player-availability';
-import type { SubmissionGameweek } from '../lib/review-deadline';
+import type { GameweekDeadline } from '../lib/review-deadline';
 import type { UpcomingFixturesByTeamCode } from '../lib/upcoming-fixtures';
 import type { OwnedPlayersByCode, PlayerSelectionState, TransferFormValidation } from '../types/transfer-form-types';
 import type { TransferRuleContext } from '../types/transfer-rule-types';
@@ -72,8 +72,8 @@ interface TransferFormProps {
     /** FPL's injury and suspension status, streamed by the loader after the page. */
     availability?: Promise<AvailabilitySnapshot | null>;
     availablePlayers: EnhancedPlayerData[];
-    /** The gameweek still open for transfers: the one a request sent now counts towards. */
-    submissionGameweek: GameWeekData;
+    /** The selection gameweek: still open for transfers, the one a request sent now counts towards. */
+    selectionGameweek: GameWeekData;
     /** The gameweek before it, so review can say its deadline has only just gone. None before GW1. */
     previousGameweek?: GameWeekData;
     divisionRosters: RosterByManagerId;
@@ -101,7 +101,7 @@ const INITIAL_LOAN_SELECTION: LoanSelectionState = {
 };
 
 /** The deadline facts the review notice needs from a gameweek. */
-const toSubmissionGameweek = (gameweek: GameWeekData): SubmissionGameweek => ({
+const toGameweekDeadline = (gameweek: GameWeekData): GameweekDeadline => ({
     gameweek: gameweek.fplEvent.id,
     deadline: gameweek.fplEvent.deadline_time,
 });
@@ -355,7 +355,7 @@ interface SelectorReviewProps {
     divisionsManagers: UserTeamsSheetData[];
     selectedManager: ManagerId;
     onBorrowingManagerChange: (managerId: ManagerId) => void;
-    submissionGameweek: GameWeekData;
+    selectionGameweek: GameWeekData;
     previousGameweek?: GameWeekData;
     validationContext: Omit<TransferRuleContext, 'transfer'>;
     canSubmit: boolean;
@@ -375,7 +375,7 @@ function SelectorReview({
     divisionsManagers,
     selectedManager,
     onBorrowingManagerChange,
-    submissionGameweek,
+    selectionGameweek,
     previousGameweek,
     validationContext,
     canSubmit,
@@ -475,8 +475,8 @@ function SelectorReview({
             ) : null}
 
             <ReviewDeadlineNotice
-                submissionGameweek={toSubmissionGameweek(submissionGameweek)}
-                previousGameweek={previousGameweek ? toSubmissionGameweek(previousGameweek) : undefined}
+                selectionGameweek={toGameweekDeadline(selectionGameweek)}
+                previousGameweek={previousGameweek ? toGameweekDeadline(previousGameweek) : undefined}
             />
 
             <div className={styles.section}>
@@ -501,7 +501,7 @@ export function TransferForm({
     upcomingFixturesByTeamCode,
     availability,
     availablePlayers,
-    submissionGameweek,
+    selectionGameweek,
     previousGameweek,
     divisionRosters,
     teamsByCode,
@@ -762,7 +762,7 @@ export function TransferForm({
                             divisionsManagers={divisionsManagers}
                             selectedManager={selectedManager}
                             onBorrowingManagerChange={handleBorrowingManagerChange}
-                            submissionGameweek={submissionGameweek}
+                            selectionGameweek={selectionGameweek}
                             previousGameweek={previousGameweek}
                             validationContext={validationContext}
                             canSubmit={canSubmit}

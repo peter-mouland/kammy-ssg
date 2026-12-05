@@ -5,8 +5,8 @@ import { now } from '../../_shared/lib/clock';
 import {
     describeReviewDeadline,
     formatRemaining,
+    type GameweekDeadline,
     msUntilNextChange,
-    type SubmissionGameweek,
 } from '../lib/review-deadline';
 import styles from './review-deadline-notice.module.css';
 
@@ -20,14 +20,14 @@ const MAX_WAIT_MS = 60 * 60 * 1000;
  * stops them submitting.
  */
 export function ReviewDeadlineNotice({
-    submissionGameweek,
+    selectionGameweek,
     previousGameweek,
 }: {
-    submissionGameweek: SubmissionGameweek;
-    previousGameweek?: SubmissionGameweek;
+    selectionGameweek: GameweekDeadline;
+    previousGameweek?: GameweekDeadline;
 }) {
     const [at, setAt] = useState(now);
-    const input = { submission: submissionGameweek, previous: previousGameweek };
+    const input = { selection: selectionGameweek, previous: previousGameweek };
     const waitMs = msUntilNextChange(input, at);
 
     // Re-render only when the notice would change: each second in the countdown, otherwise not at all.
