@@ -14,9 +14,12 @@ export function getPlayerStatusDisplay(
     try {
         const validationResults = getTransferValidationResults(validationContext);
 
-        const blockingFailures = validationResults.filter(
-            (result) => !result.passed && result.severity === 'blocking' && !isGameweekLimitMessage(result.ruleId),
-        );
+        // Player-specific reasons first: the weekly limit is the same on every row.
+        const failures = validationResults.filter((result) => !result.passed && result.severity === 'blocking');
+        const blockingFailures = [
+            ...failures.filter((result) => !isGameweekLimitMessage(result.ruleId)),
+            ...failures.filter((result) => isGameweekLimitMessage(result.ruleId)),
+        ];
 
         if (blockingFailures.length > 0) {
             const formatted = formatEligibilityStatus({

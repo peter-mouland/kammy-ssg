@@ -1,0 +1,78 @@
+/* Location: app/transfers/components/review-deadline-notice.tsx */
+
+import { useEffect, useState } from 'react';
+import { now } from '../../_shared/lib/clock';
+import {
+    describeReviewDeadline,
+    formatRemaining,
+    type GameweekDeadline,
+    msUntilNextChange,
+} from '../lib/review-deadline';
+import styles from './review-deadline-notice.module.css';
+
+/** The longest wait between checks, so a sleeping device catches up within the hour. */
+const MAX_WAIT_MS = 60 * 60 * 1000;
+
+/**
+ * The deadline on the review step: which gameweek an approved transfer starts scoring in,
+ * a countdown in the last five minutes, and what happens once the deadline has passed,
+ * whether the manager was here when it did or arrived in the five minutes after. It never
+ * stops them submitting.
+ */
+export function ReviewDeadlineNotice({
+    selectionGameweek,
+    previousGameweek,
+}: {
+    selectionGameweek: GameweekDeadline;
+    previousGameweek?: GameweekDeadline;
+}) {
+    const [at, setAt] = useState(now);
+    const input = { selection: selectionGameweek, previous: previousGameweek };
+    const waitMs = msUntilNextChange(input, at);
+
+    // Re-render only when the notice would change: each second in the countdown, otherwise not at all.
+    useEffect(() => {
+        if (waitMs === null) return;
+        const timer = setTimeout(() => setAt(now()), Math.min(waitMs, MAX_WAIT_MS));
+        return () => clearTimeout(timer);
+    }, [at, waitMs]);
+
+    const deadline = describeReviewDeadline(input, at);
+
+    if (deadline.state === 'passed') {
+        return (
+            <div role="note" aria-label="Deadline" className={`${styles.notice} ${styles.passed}`}>
+                <span className={styles.line}>
+                    Deadline for GW{deadline.gameweek}: <strong>{deadline.deadlineLabel}</strong>
+                </span>
+                <span className={styles.line}>
+                    Changes submitted after the deadline will count in the following week's transfer window.
+                </span>
+            </div>
+        );
+    }
+
+    return (
+        <div role="note" aria-label="Deadline" className={styles.notice}>
+            <span className={styles.line}>
+                Deadline:{' '}
+                <strong className={deadline.isClosingSoon ? styles.closingSoon : styles.deadline}>
+                    {deadline.deadlineLabel}
+                </strong>{' '}
+                (UK time)
+            </span>
+            <span className={styles.line}>
+                If approved, transfers submitted before this deadline start scoring in{' '}
+                <strong className={styles.deadline}>GW{deadline.gameweek}</strong>.
+            </span>
+            {deadline.isClosingSoon ? (
+                <>
+                    <span className={styles.countdown}>{formatRemaining(deadline.remainingMs)}</span>
+                    <small className={styles.smallPrint}>
+                        Timer runs from your device clock, so may differ from the true deadline countdown.
+                    </small>
+                </>
+            ) : null}
+        </div>
+    );
+}

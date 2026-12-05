@@ -28,6 +28,7 @@ import {
     type AvailabilitySnapshot,
     describeAvailabilityAsOf,
 } from '../lib/player-availability';
+import type { GameweekDeadline } from '../lib/review-deadline';
 import type { UpcomingFixturesByTeamCode } from '../lib/upcoming-fixtures';
 import type { OwnedPlayersByCode, PlayerSelectionState, TransferFormValidation } from '../types/transfer-form-types';
 import type { TransferRuleContext } from '../types/transfer-rule-types';
@@ -36,6 +37,7 @@ import { LoanInfoPanel } from './loan-info-panel';
 import { PlayerDetailModal } from './player-detail-modal';
 import { PlayerInSelector } from './player-in-selector';
 import { PlayerOutSelector } from './player-out-selector';
+import { ReviewDeadlineNotice } from './review-deadline-notice';
 import styles from './transfer-form.module.css';
 import { TransferTypeSelector } from './transfer-type-selector';
 import { usePlayerModal } from './use-player-modal';
@@ -70,7 +72,10 @@ interface TransferFormProps {
     /** FPL's injury and suspension status, streamed by the loader after the page. */
     availability?: Promise<AvailabilitySnapshot | null>;
     availablePlayers: EnhancedPlayerData[];
-    isBeforeDeadline: boolean;
+    /** The selection gameweek: still open for transfers, the one a request sent now counts towards. */
+    selectionGameweek: GameWeekData;
+    /** The gameweek before it, so review can say its deadline has only just gone. None before GW1. */
+    previousGameweek?: GameWeekData;
     divisionRosters: RosterByManagerId;
     teamsByCode: Record<FplTeam['code'], FplTeam>;
     validationContext: Omit<TransferRuleContext, 'transfer'>;
@@ -94,6 +99,12 @@ const INITIAL_LOAN_SELECTION: LoanSelectionState = {
     loanToManager: null,
     loanFromManager: null,
 };
+
+/** The deadline facts the review notice needs from a gameweek. */
+const toGameweekDeadline = (gameweek: GameWeekData): GameweekDeadline => ({
+    gameweek: gameweek.fplEvent.id,
+    deadline: gameweek.fplEvent.deadline_time,
+});
 
 /** One empty lookup for "no availability yet", so the tables aren't handed a new object each render. */
 const NO_AVAILABILITY: AvailabilityByCode = {};
@@ -344,7 +355,8 @@ interface SelectorReviewProps {
     divisionsManagers: UserTeamsSheetData[];
     selectedManager: ManagerId;
     onBorrowingManagerChange: (managerId: ManagerId) => void;
-    isBeforeDeadline: boolean;
+    selectionGameweek: GameWeekData;
+    previousGameweek?: GameWeekData;
     validationContext: Omit<TransferRuleContext, 'transfer'>;
     canSubmit: boolean;
     isSubmitting: boolean;
@@ -363,7 +375,8 @@ function SelectorReview({
     divisionsManagers,
     selectedManager,
     onBorrowingManagerChange,
-    isBeforeDeadline,
+    selectionGameweek,
+    previousGameweek,
     validationContext,
     canSubmit,
     isSubmitting,
@@ -390,7 +403,6 @@ function SelectorReview({
                   },
                   managers: divisionsManagers,
                   managerId: selectedManager,
-                  isBeforeDeadline,
                   includeGameweekLimit: true,
               })
             : [];
@@ -455,13 +467,17 @@ function SelectorReview({
                         <div
                             key={`${issue.icon}-${issue.text}-${index}`}
                             className={issue.severity === 'warning' ? styles.warningIssue : styles.blockingIssue}
-                            title={issue.fullMessage}
                         >
-                            {issue.icon} {issue.text}
+                            {issue.icon} {issue.fullMessage}
                         </div>
                     ))}
                 </div>
             ) : null}
+
+            <ReviewDeadlineNotice
+                selectionGameweek={toGameweekDeadline(selectionGameweek)}
+                previousGameweek={previousGameweek ? toGameweekDeadline(previousGameweek) : undefined}
+            />
 
             <div className={styles.section}>
                 <button
@@ -485,7 +501,8 @@ export function TransferForm({
     upcomingFixturesByTeamCode,
     availability,
     availablePlayers,
-    isBeforeDeadline,
+    selectionGameweek,
+    previousGameweek,
     divisionRosters,
     teamsByCode,
     validationContext,
@@ -745,7 +762,8 @@ export function TransferForm({
                             divisionsManagers={divisionsManagers}
                             selectedManager={selectedManager}
                             onBorrowingManagerChange={handleBorrowingManagerChange}
-                            isBeforeDeadline={isBeforeDeadline}
+                            selectionGameweek={selectionGameweek}
+                            previousGameweek={previousGameweek}
                             validationContext={validationContext}
                             canSubmit={canSubmit}
                             isSubmitting={fetcher.state === 'submitting'}
