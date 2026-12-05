@@ -90,7 +90,9 @@ export async function applyIndividualTransfer(
     }
 
     switch (transferType) {
+        // A request only enters a draw. The winner gets a separate transfer after it is made.
         case 'NEW_PLAYER':
+            return null;
         case 'TRANSFER':
         case 'TRADE':
             return applyExternalTransfer(managerRoster, transfer);

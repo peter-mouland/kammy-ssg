@@ -1,6 +1,9 @@
 // app/transfers/lib/format-eligibility-status.ts
 
 import type { ManagerId, UserTeamsSheetData } from '../../_shared/types/league-types';
+import { NEW_PLAYER_REASONS } from './validators/new-player-validator';
+import { DRAW_CLUB_LIMIT_REASON } from './validators/team-count-validator';
+
 export type EligibilitySeverity = 'blocking' | 'warning' | 'success' | 'info';
 
 export interface FormattedEligibilityStatus {
@@ -11,6 +14,17 @@ export interface FormattedEligibilityStatus {
 }
 
 const GAMEWEEK_RULE_ID = 'transfer-limit-per-gameweek';
+
+/**
+ * New-player rules, recognised by rule and reason rather than by wording, so rewording a
+ * message never changes the display. Severity comes from the result itself.
+ */
+const DISPLAY_BY_RULE_AND_REASON: Record<string, { text: string; icon: string }> = {
+    [`newPlayerType:${NEW_PLAYER_REASONS.drawOnly}`]: { text: 'Draw only', icon: '🎟️' },
+    [`newPlayerType:${NEW_PLAYER_REASONS.notNew}`]: { text: 'Not new', icon: '🚫' },
+    [`newPlayerType:${NEW_PLAYER_REASONS.alreadyEntered}`]: { text: 'Requested', icon: '🎟️' },
+    [`teamCountLimit:${DRAW_CLUB_LIMIT_REASON}`]: { text: 'Max 2 per club', icon: '⚠️' },
+};
 
 export function getManagerDisplayName(managers: UserTeamsSheetData[], managerId: ManagerId): string {
     return managers.find((manager) => manager.userId === managerId)?.userName ?? managerId;
@@ -24,16 +38,24 @@ export function formatEligibilityStatus({
     message,
     ruleId,
     severity = 'blocking',
+    details,
     managerId,
     managers,
 }: {
     message: string;
     ruleId?: string;
     severity?: 'blocking' | 'warning';
+    /** The result's details; a `reason` here identifies the new-player rules. */
+    details?: Record<string, unknown>;
     managerId: ManagerId;
     managers: UserTeamsSheetData[];
 }): FormattedEligibilityStatus {
     const normalizedMessage = message.replace(/^⚠️\s*/, '');
+
+    const byReason = DISPLAY_BY_RULE_AND_REASON[`${ruleId}:${details?.reason}`];
+    if (byReason) {
+        return { ...byReason, severity, fullMessage: normalizedMessage };
+    }
     const currentManagerName = getManagerDisplayName(managers, managerId);
 
     if (normalizedMessage === 'Already in your team') {
@@ -55,13 +77,14 @@ export function formatEligibilityStatus({
         };
     }
 
-    const ownedByMatch = normalizedMessage.match(/^Owned by (.+)$/);
+    const ownedByMatch = normalizedMessage.match(/^Owned by (.+?) — /);
     if (ownedByMatch) {
+        const ownerName = getManagerDisplayName(managers, ownedByMatch[1]);
         return {
-            text: getManagerDisplayName(managers, ownedByMatch[1]),
+            text: ownerName,
             icon: '👤',
             severity: 'blocking',
-            fullMessage: normalizedMessage,
+            fullMessage: normalizedMessage.replace(`Owned by ${ownedByMatch[1]}`, `Owned by ${ownerName}`),
         };
     }
 
@@ -102,7 +125,7 @@ export function formatEligibilityStatus({
         };
     }
 
-    if (normalizedMessage === 'unknown state') {
+    if (normalizedMessage === "Couldn't work out who owns these players") {
         return {
             text: 'Unavailable',
             icon: '❌',

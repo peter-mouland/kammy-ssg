@@ -5,6 +5,7 @@ import type { PlayerEligibility } from '../types/transfer-form-types';
 import type { TransferRuleContext } from '../types/transfer-rule-types';
 import { formatEligibilityStatus, isGameweekLimitMessage } from './format-eligibility-status';
 import { getTransferValidationResults } from './get-transfer-validation-results';
+import { countDrawEntrants, formatRequestCount, isNewPlayer } from './new-player-draw';
 
 export function getPlayerStatusDisplay(
     validationContext: TransferRuleContext,
@@ -14,15 +15,19 @@ export function getPlayerStatusDisplay(
     try {
         const validationResults = getTransferValidationResults(validationContext);
 
-        const blockingFailures = validationResults.filter(
-            (result) => !result.passed && result.severity === 'blocking' && !isGameweekLimitMessage(result.ruleId),
-        );
+        // Player-specific reasons first: the weekly limit is the same on every row.
+        const failures = validationResults.filter((result) => !result.passed && result.severity === 'blocking');
+        const blockingFailures = [
+            ...failures.filter((result) => !isGameweekLimitMessage(result.ruleId)),
+            ...failures.filter((result) => isGameweekLimitMessage(result.ruleId)),
+        ];
 
         if (blockingFailures.length > 0) {
             const formatted = formatEligibilityStatus({
                 message: blockingFailures[0].message,
                 ruleId: blockingFailures[0].ruleId,
                 severity: 'blocking',
+                details: blockingFailures[0].details,
                 managerId,
                 managers,
             });
@@ -42,6 +47,7 @@ export function getPlayerStatusDisplay(
                 message: warnings[0].message,
                 ruleId: warnings[0].ruleId,
                 severity: 'warning',
+                details: warnings[0].details,
                 managerId,
                 managers,
             });
@@ -51,6 +57,17 @@ export function getPlayerStatusDisplay(
                 reason: formatted.text,
                 icon: formatted.icon,
                 fullMessage: formatted.fullMessage,
+            };
+        }
+
+        const { transfer, allGameweekTransfers } = validationContext;
+        if (transfer.transferType === 'NEW_PLAYER' && isNewPlayer(transfer.playerIn)) {
+            const requests = formatRequestCount(countDrawEntrants(allGameweekTransfers, transfer.playerIn.code));
+            return {
+                isEligible: true,
+                reason: requests,
+                icon: '🎟️',
+                fullMessage: `New to the game, so he goes to a draw: ${requests} so far`,
             };
         }
 
