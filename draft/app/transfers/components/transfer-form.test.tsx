@@ -99,7 +99,7 @@ function renderJourney(
                         selectedManager="nick"
                         managerRoster={roster}
                         availablePlayers={AVAILABLE_PLAYERS}
-                        submissionGameweek={gameweekData}
+                        selectionGameweek={gameweekData}
                         divisionRosters={{ nick: { roster } } as unknown as RosterByManagerId}
                         teamsByCode={teamsByCode}
                         validationContext={validationContext}
@@ -206,7 +206,7 @@ const reviewProps: Partial<TransferFormProps> = {
     divisionRosters: ANDY_OWNS_SAKA,
     managerRoster: ANDY_OWNS_SAKA.nick.roster,
     availablePlayers: [...AVAILABLE_PLAYERS, MARTINELLI],
-    submissionGameweek: GW21,
+    selectionGameweek: GW21,
     validationContext: {
         ...validationContext,
         divisionRosters: ANDY_OWNS_SAKA as unknown as TransferRuleContext['divisionRosters'],
@@ -296,7 +296,7 @@ describe('the review step', () => {
 
     it('says the deadline has just passed when the review is reached within five minutes of it', async () => {
         setNow('2025-01-14T18:02:00Z');
-        await reviewSakaForMartinelli({ submissionGameweek: GW22, previousGameweek: GW21 });
+        await reviewSakaForMartinelli({ selectionGameweek: GW22, previousGameweek: GW21 });
 
         expect(deadlineLines()).toEqual([
             'Deadline for GW21: Tue 14/01/2025 18:00',
@@ -306,7 +306,7 @@ describe('the review step', () => {
 
     it('shows the next deadline once five minutes have gone', async () => {
         setNow('2025-01-14T18:06:00Z');
-        await reviewSakaForMartinelli({ submissionGameweek: GW22, previousGameweek: GW21 });
+        await reviewSakaForMartinelli({ selectionGameweek: GW22, previousGameweek: GW21 });
 
         expect(deadlineLines()).toEqual([
             'Deadline: Sat 18/01/2025 11:00 (UK time)',

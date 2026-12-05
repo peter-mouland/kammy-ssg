@@ -89,7 +89,7 @@ export const TransfersPageComp = (data: TransfersPageData) => {
                     upcomingFixturesByTeamCode={data.upcomingFixturesByTeamCode}
                     availability={data.availability}
                     availablePlayers={data.availablePlayers}
-                    submissionGameweek={data.currentGameweekData}
+                    selectionGameweek={data.currentGameweekData}
                     previousGameweek={data.previousGameweekData}
                     divisionRosters={data.divisionRosters}
                     teamsByCode={data.teamsByCode}
