@@ -31,7 +31,10 @@ export function getPlayerStatusDisplay(
             });
 
             return {
-                isEligible: false,
+                // The weekly limit alone is a warning, like every rule: show it, but don't grey the
+                // row out or drop it from the Eligible filter. Player-specific reasons sort first,
+                // so the limit is first only when it's the only reason.
+                isEligible: isGameweekLimitMessage(blockingFailures[0].ruleId),
                 reason: formatted.text,
                 icon: formatted.icon,
                 fullMessage: formatted.fullMessage,

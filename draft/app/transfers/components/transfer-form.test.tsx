@@ -355,6 +355,27 @@ describe('the player list once the weekly transfers are used up', () => {
         expect(within(palmerRow).getByText(/\/2 transfers/)).toBeDefined();
     });
 
+    it('keeps free agents selectable, and in the Eligible filter: the limit is a warning, not a block', async () => {
+        const PALMER = { ...player(20, 'Palmer', 'mid'), team_code: 8 } as EnhancedPlayerData;
+        setNow('2025-01-10T12:00:00Z');
+        renderJourney('player-list-first', '/transfers?userId=nick&status=eligible', {
+            availablePlayers: [...AVAILABLE_PLAYERS, PALMER],
+            teamsByCode: {
+                ...teamsByCode,
+                8: { id: 7, code: 8, name: 'Chelsea', short_name: 'CHE' },
+            } as unknown as TransferFormProps['teamsByCode'],
+            validationContext: {
+                ...validationContext,
+                fplPlayersByCode: Object.fromEntries([...AVAILABLE_PLAYERS, PALMER].map((p) => [p.code, p])),
+                allGameweekTransfers: TWO_USED,
+            },
+        });
+
+        // With only "Eligible" ticked, a free agent at the limit is still listed, and still says why.
+        const palmerRow = (await screen.findByText(/Palmer/)).closest('tr') as HTMLElement;
+        expect(within(palmerRow).getByText(/\/2 transfers/)).toBeDefined();
+    });
+
     it('still shows who owns a player, not the limit, since that is the reason specific to him', async () => {
         setNow('2025-01-10T12:00:00Z');
         renderJourney('player-list-first', undefined, {
