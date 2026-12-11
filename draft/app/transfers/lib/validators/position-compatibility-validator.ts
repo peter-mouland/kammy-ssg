@@ -29,7 +29,7 @@ export function validatePositionCompatibility(context: TransferRuleContext): Rul
             ruleName: 'Position Compatibility',
             passed: false,
             severity: 'blocking',
-            message: `Unable to determine position for player ${playerIn.web_name}`,
+            message: `Couldn't find ${playerIn.web_name}'s position`,
             details: {
                 playerName: playerIn.web_name,
                 playerCode: playerIn.code,
@@ -44,7 +44,9 @@ export function validatePositionCompatibility(context: TransferRuleContext): Rul
             ruleName: 'Position Compatibility',
             passed: false,
             severity: 'blocking',
-            message: `Manager ${transfer.managerId} not found in division rosters`,
+            message: "Couldn't find your squad, so this can't be checked",
+            // Worded for the manager; the id stays here for admin and debugging.
+            details: { managerId: transfer.managerId },
         };
     }
 
@@ -100,7 +102,7 @@ function validateReplacementCompatibility(
             ruleName: 'Position Compatibility',
             passed: false,
             severity: 'blocking',
-            message: `Outgoing player ${playerOut.web_name} (${playerOut.draft.position}) not found in roster`,
+            message: `${playerOut.web_name} isn't in your squad`,
             details: {
                 playerOutName: playerOut.web_name,
                 playerOutCode: playerOut.code,
@@ -130,7 +132,7 @@ function validateReplacementCompatibility(
             ruleName: 'Position Compatibility',
             passed: false,
             severity: 'blocking',
-            message: `Position mismatch: ${playerIn.web_name} (${playerInPosition}) cannot replace a ${playerOutPosition}.`,
+            message: `Position mismatch: ${playerIn.web_name} (${playerInPosition}) can't replace a ${playerOutPosition}`,
             details: {
                 playerInPosition,
                 targetPosition: playerOutPosition,
@@ -173,7 +175,7 @@ function validateSwapReplacementCompatibility(
             ruleName: 'Position Compatibility',
             passed: false,
             severity: 'blocking',
-            message: `Outgoing player ${playerOut.web_name} not found in roster`,
+            message: `${playerOut.web_name} isn't in your squad`,
             details: {
                 playerOutName: playerOut.web_name,
                 playerOutCode: playerOut.code,
@@ -186,7 +188,7 @@ function validateSwapReplacementCompatibility(
             ruleName: 'Position Compatibility',
             passed: false,
             severity: 'blocking',
-            message: `Outgoing player ${playerIn.web_name} not found in roster`,
+            message: `${playerIn.web_name} isn't in your squad`,
             details: {
                 playerInName: playerIn.web_name,
                 playerInCode: playerIn.code,
@@ -200,7 +202,7 @@ function validateSwapReplacementCompatibility(
             ruleName: 'Position Compatibility',
             passed: false,
             severity: 'blocking',
-            message: 'Swap must be involve a player on the substitute bench',
+            message: 'A swap must involve the player on your bench',
             details: {
                 playerInPosition,
                 targetPosition: playerOutPosition,
@@ -216,7 +218,7 @@ function validateSwapReplacementCompatibility(
             ruleName: 'Position Compatibility',
             passed: false,
             severity: 'blocking',
-            message: `Position mismatch: ${playerIn.web_name} (${playerInPosition}) cannot replace ${playerOutPosition} position player. Only ${playerOutPosition} players can go into ${playerOutPosition} slots.`,
+            message: `Position mismatch: ${playerIn.web_name} (${playerInPosition}) can't swap with a ${playerOutPosition}`,
             details: {
                 playerInPosition,
                 targetPosition: playerOutPosition,

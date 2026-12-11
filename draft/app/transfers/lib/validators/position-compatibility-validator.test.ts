@@ -35,6 +35,19 @@ describe('validatePositionCompatibility — TRANSFER', () => {
         expect(result.passed).toBe(true);
     });
 
+    it("blocks when the manager's squad can't be found, keeping their id in details", () => {
+        const transfer = makeTransfer({
+            transferType: 'TRANSFER',
+            managerId: 'ghost-manager',
+            playerIn: PLAYER_FREE_MID,
+            playerOut: PLAYER_MID1,
+        });
+        const result = validatePositionCompatibility(makeContext(transfer));
+        expect(result.passed).toBe(false);
+        expect(result.message).toBe("Couldn't find your squad, so this can't be checked");
+        expect(result.details).toMatchObject({ managerId: 'ghost-manager' });
+    });
+
     it('blocks when outgoing player is not found in manager roster', () => {
         const transfer = makeTransfer({
             transferType: 'TRANSFER',
@@ -43,7 +56,7 @@ describe('validatePositionCompatibility — TRANSFER', () => {
         });
         const result = validatePositionCompatibility(makeContext(transfer));
         expect(result.passed).toBe(false);
-        expect(result.message).toMatch(/not found in roster/);
+        expect(result.message).toMatch(/isn't in your squad/);
     });
 });
 
@@ -59,7 +72,7 @@ describe('validatePositionCompatibility — SWAP', () => {
         const transfer = makeTransfer({ transferType: 'SWAP', playerIn: PLAYER_MID1, playerOut: PLAYER_MID2 });
         const result = validatePositionCompatibility(makeContext(transfer));
         expect(result.passed).toBe(false);
-        expect(result.message).toMatch(/must be involve a player on the substitute bench/);
+        expect(result.message).toBe('A swap must involve the player on your bench');
     });
 
     it('blocks when positions do not match in a swap', () => {

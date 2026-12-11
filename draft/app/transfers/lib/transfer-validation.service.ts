@@ -72,6 +72,9 @@ async function validateTransfer(
     let recommendation: TransferRecommendation;
     if (blockingFailures.length > 0) {
         recommendation = 'REJECT';
+    } else if (transfer.transferType === 'NEW_PLAYER') {
+        // A request only enters a draw, contested or not. Nothing to approve until it's made.
+        recommendation = 'PENDING_DRAW';
     } else if (warnings.length > 0) {
         recommendation = 'REVIEW';
     } else {

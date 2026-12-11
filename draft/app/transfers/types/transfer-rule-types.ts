@@ -43,7 +43,8 @@ export interface TransferValidationResult {
 /**
  * Admin recommendation for transfer
  */
-export type TransferRecommendation = 'APPROVE' | 'REJECT' | 'REVIEW';
+/** PENDING_DRAW: a New Player Request, which is never approved. The scorers draw by hand. */
+export type TransferRecommendation = 'APPROVE' | 'REJECT' | 'REVIEW' | 'PENDING_DRAW';
 
 /**
  * Transfer rule validation context

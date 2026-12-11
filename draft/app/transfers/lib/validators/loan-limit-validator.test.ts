@@ -42,7 +42,7 @@ describe('validateLoanLimit', () => {
         });
         const result = validateLoanLimit(makeContext(transfer, { divisionRosters: rosters }));
         expect(result.passed).toBe(false);
-        expect(result.message).toMatch(/already has a player on loan/);
+        expect(result.message).toMatch(/already have a player out on loan/);
     });
 
     it('blocks when manager roster is not found', () => {
@@ -54,6 +54,8 @@ describe('validateLoanLimit', () => {
         });
         const result = validateLoanLimit(makeContext(transfer));
         expect(result.passed).toBe(false);
-        expect(result.message).toMatch(/not found/);
+        expect(result.message).toBe("Couldn't find your squad, so this can't be checked");
+        // The message is worded for the manager; the id stays in details for admin and debugging.
+        expect(result.details).toMatchObject({ managerId: 'unknown-manager' });
     });
 });
