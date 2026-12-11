@@ -105,7 +105,14 @@ export const TransfersPageComp = (data: TransfersPageData) => {
         <div className={styles.pageContainer}>
             <PageHeader title={`${divisionLabel} Transfers`} />
 
-            {isCurrentGameweek ? null : <TimeTravelBanner currentGameweek={data.currentGameweek} />}
+            {isCurrentGameweek ? null : (
+                // A transfer always counts towards the open gameweek, so an earlier week can be
+                // looked at but not used to start a journey.
+                <TimeTravelBanner
+                    currentGameweek={data.currentGameweek}
+                    message={`Viewing Gameweek ${data.selectedGameweek}: transfers can only be made for GW${data.currentGameweek}`}
+                />
+            )}
 
             <div className={styles.hub}>
                 <div className={styles.hubSection}>
@@ -138,26 +145,28 @@ export const TransfersPageComp = (data: TransfersPageData) => {
                     />
                 </div>
 
-                <div className={styles.entryPoints}>
-                    <button
-                        type="button"
-                        className={styles.entryButton}
-                        disabled={!data.selectedUser}
-                        onClick={() => setActiveJourney('team-first')}
-                    >
-                        <span className={styles.entryButtonTitle}>Start with My Team</span>
-                        <span className={styles.entryButtonDescription}>Choose a player from your squad first</span>
-                    </button>
-                    <button
-                        type="button"
-                        className={styles.entryButton}
-                        disabled={!data.selectedUser}
-                        onClick={() => setActiveJourney('player-list-first')}
-                    >
-                        <span className={styles.entryButtonTitle}>Start with Player List</span>
-                        <span className={styles.entryButtonDescription}>Browse available players first</span>
-                    </button>
-                </div>
+                {isCurrentGameweek ? (
+                    <div className={styles.entryPoints}>
+                        <button
+                            type="button"
+                            className={styles.entryButton}
+                            disabled={!data.selectedUser}
+                            onClick={() => setActiveJourney('team-first')}
+                        >
+                            <span className={styles.entryButtonTitle}>Start with My Team</span>
+                            <span className={styles.entryButtonDescription}>Choose a player from your squad first</span>
+                        </button>
+                        <button
+                            type="button"
+                            className={styles.entryButton}
+                            disabled={!data.selectedUser}
+                            onClick={() => setActiveJourney('player-list-first')}
+                        >
+                            <span className={styles.entryButtonTitle}>Start with Player List</span>
+                            <span className={styles.entryButtonDescription}>Browse available players first</span>
+                        </button>
+                    </div>
+                ) : null}
 
                 <div className={styles.card}>
                     {data.currentTransfers ? (
