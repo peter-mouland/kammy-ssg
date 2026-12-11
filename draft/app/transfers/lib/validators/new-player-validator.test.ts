@@ -45,6 +45,20 @@ describe('newPlayerType', () => {
         expect(result.message).toBe('New players go to a draw — choose New Player Request');
     });
 
+    it("passes an approved Transfer for a player still tagged new: that's the scorers entering a draw winner", () => {
+        // The scorers clear the tag and then add the winner's Transfer, but the app can hold the
+        // old Players sheet for a while, so the tag may still read as new. An approved row is
+        // already decided: the warning is only for a manager choosing a request type.
+        const transfer = makeTransfer({
+            status: 'APPROVED',
+            transferType: 'TRANSFER',
+            playerIn: NEW_MID,
+            playerOut: PLAYER_MID1,
+        });
+
+        expect(newPlayerType(makeContext(transfer)).passed).toBe(true);
+    });
+
     it('flags a trade for a new player the same way', () => {
         const transfer = makeTransfer({ transferType: 'TRADE', playerIn: NEW_MID, playerOut: PLAYER_MID1 });
 

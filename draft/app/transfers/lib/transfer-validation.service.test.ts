@@ -55,3 +55,28 @@ describe('validateTransfers with two managers in the same draw', () => {
         expect(result.transferValidations.map((item) => item.recommendation)).toEqual(['PENDING_DRAW', 'PENDING_DRAW']);
     });
 });
+
+describe('validateTransfers with the scorers entering a draw winner', () => {
+    it('applies the approved Transfer even while the app still sees the player tagged new', async () => {
+        const rosters = makeDivisionRosters();
+        const winner = makeTransfer({
+            id: 'winner',
+            status: 'APPROVED',
+            managerId: MGR1,
+            transferType: 'TRANSFER',
+            playerIn: NEW_MID,
+            playerOut: PLAYER_MID1,
+        });
+        const { transfer: _unused, ...context } = makeContext(winner, {
+            divisionRosters: rosters,
+            allGameweekTransfers: [winner],
+        });
+
+        const result = await validateTransfers([winner], context);
+
+        expect(result.transferValidations[0].recommendation).not.toBe('REJECT');
+        const squadCodes = Object.values(rosters[MGR1].roster).map((slot) => slot?.player?.playerCode);
+        expect(squadCodes).toContain(NEW_MID.code);
+        expect(squadCodes).not.toContain(PLAYER_MID1.code);
+    });
+});

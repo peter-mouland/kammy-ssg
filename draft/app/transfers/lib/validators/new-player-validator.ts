@@ -24,7 +24,10 @@ const OUTRIGHT_TYPES: TransferType[] = ['TRANSFER', 'TRADE'];
 export function newPlayerType({ transfer, allGameweekTransfers }: TransferRuleContext): RuleValidationResult {
     const isNew = isNewPlayer(transfer.playerIn);
 
-    if (isNew && OUTRIGHT_TYPES.includes(transfer.transferType)) {
+    // An approved row is already decided: after a draw the scorers clear the tag and add the
+    // winner's Transfer, and the app may still hold the old Players sheet. The warning is for a
+    // manager choosing a request type, so it skips rows the scorers have approved.
+    if (isNew && transfer.status !== 'APPROVED' && OUTRIGHT_TYPES.includes(transfer.transferType)) {
         return {
             ...RULE,
             passed: false,
