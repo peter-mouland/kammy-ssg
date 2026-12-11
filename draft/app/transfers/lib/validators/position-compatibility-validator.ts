@@ -45,6 +45,8 @@ export function validatePositionCompatibility(context: TransferRuleContext): Rul
             passed: false,
             severity: 'blocking',
             message: "Couldn't find your squad, so this can't be checked",
+            // Worded for the manager; the id stays here for admin and debugging.
+            details: { managerId: transfer.managerId },
         };
     }
 

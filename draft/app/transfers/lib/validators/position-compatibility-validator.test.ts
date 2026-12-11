@@ -35,6 +35,19 @@ describe('validatePositionCompatibility — TRANSFER', () => {
         expect(result.passed).toBe(true);
     });
 
+    it("blocks when the manager's squad can't be found, keeping their id in details", () => {
+        const transfer = makeTransfer({
+            transferType: 'TRANSFER',
+            managerId: 'ghost-manager',
+            playerIn: PLAYER_FREE_MID,
+            playerOut: PLAYER_MID1,
+        });
+        const result = validatePositionCompatibility(makeContext(transfer));
+        expect(result.passed).toBe(false);
+        expect(result.message).toBe("Couldn't find your squad, so this can't be checked");
+        expect(result.details).toMatchObject({ managerId: 'ghost-manager' });
+    });
+
     it('blocks when outgoing player is not found in manager roster', () => {
         const transfer = makeTransfer({
             transferType: 'TRANSFER',

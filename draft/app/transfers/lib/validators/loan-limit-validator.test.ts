@@ -55,5 +55,7 @@ describe('validateLoanLimit', () => {
         const result = validateLoanLimit(makeContext(transfer));
         expect(result.passed).toBe(false);
         expect(result.message).toBe("Couldn't find your squad, so this can't be checked");
+        // The message is worded for the manager; the id stays in details for admin and debugging.
+        expect(result.details).toMatchObject({ managerId: 'unknown-manager' });
     });
 });

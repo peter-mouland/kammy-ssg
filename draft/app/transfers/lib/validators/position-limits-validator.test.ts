@@ -67,5 +67,6 @@ describe('validatePositionLimits', () => {
         const result = validatePositionLimits(makeContext(transfer));
         expect(result.passed).toBe(false);
         expect(result.message).toBe("Couldn't find your squad, so this can't be checked");
+        expect(result.details).toMatchObject({ managerId: 'ghost-manager' });
     });
 });

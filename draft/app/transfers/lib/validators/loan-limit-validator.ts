@@ -29,6 +29,8 @@ export function validateLoanLimit(context: TransferRuleContext): RuleValidationR
             passed: false,
             severity: 'blocking',
             message: "Couldn't find your squad, so this can't be checked",
+            // Worded for the manager; the id stays here for admin and debugging.
+            details: { managerId },
         };
     }
 
