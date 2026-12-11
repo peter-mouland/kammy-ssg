@@ -55,13 +55,14 @@ export function formatEligibilityStatus({
         };
     }
 
-    const ownedByMatch = normalizedMessage.match(/^Owned by (.+)$/);
+    const ownedByMatch = normalizedMessage.match(/^Owned by (.+?) — /);
     if (ownedByMatch) {
+        const ownerName = getManagerDisplayName(managers, ownedByMatch[1]);
         return {
-            text: getManagerDisplayName(managers, ownedByMatch[1]),
+            text: ownerName,
             icon: '👤',
             severity: 'blocking',
-            fullMessage: normalizedMessage,
+            fullMessage: normalizedMessage.replace(`Owned by ${ownedByMatch[1]}`, `Owned by ${ownerName}`),
         };
     }
 
@@ -102,7 +103,7 @@ export function formatEligibilityStatus({
         };
     }
 
-    if (normalizedMessage === 'unknown state') {
+    if (normalizedMessage === "Couldn't work out who owns these players") {
         return {
             text: 'Unavailable',
             icon: '❌',

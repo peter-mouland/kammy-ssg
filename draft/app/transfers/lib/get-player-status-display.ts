@@ -14,9 +14,12 @@ export function getPlayerStatusDisplay(
     try {
         const validationResults = getTransferValidationResults(validationContext);
 
-        const blockingFailures = validationResults.filter(
-            (result) => !result.passed && result.severity === 'blocking' && !isGameweekLimitMessage(result.ruleId),
-        );
+        // Player-specific reasons first: the weekly limit is the same on every row.
+        const failures = validationResults.filter((result) => !result.passed && result.severity === 'blocking');
+        const blockingFailures = [
+            ...failures.filter((result) => !isGameweekLimitMessage(result.ruleId)),
+            ...failures.filter((result) => isGameweekLimitMessage(result.ruleId)),
+        ];
 
         if (blockingFailures.length > 0) {
             const formatted = formatEligibilityStatus({
@@ -28,7 +31,10 @@ export function getPlayerStatusDisplay(
             });
 
             return {
-                isEligible: false,
+                // The weekly limit alone is a warning, like every rule: show it, but don't grey the
+                // row out or drop it from the Eligible filter. Player-specific reasons sort first,
+                // so the limit is first only when it's the only reason.
+                isEligible: isGameweekLimitMessage(blockingFailures[0].ruleId),
                 reason: formatted.text,
                 icon: formatted.icon,
                 fullMessage: formatted.fullMessage,

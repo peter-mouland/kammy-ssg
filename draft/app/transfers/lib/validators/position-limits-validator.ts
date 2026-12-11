@@ -42,7 +42,9 @@ export function validatePositionLimits(context: TransferRuleContext): RuleValida
             ruleName: 'Position Limits',
             passed: false,
             severity: 'blocking',
-            message: `Manager ${managerId} not found in division rosters`,
+            message: "Couldn't find your squad, so this can't be checked",
+            // Worded for the manager; the id stays here for admin and debugging.
+            details: { managerId },
         };
     }
 
