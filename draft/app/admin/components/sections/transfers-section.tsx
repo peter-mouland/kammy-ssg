@@ -10,7 +10,12 @@ import { Table, type TableColumn } from '../../../_shared/components/table';
 import type { FplTeam, GameWeekData } from '../../../_shared/lib/fpl/fpl-types';
 import type { DivisionSheetData, ManagerId, PositionSlotKey } from '../../../_shared/types/league-types';
 import type { RosterPlayer } from '../../../_shared/types/squad-types';
-import type { ProcessedTransfer, TransferAdminOverviewData, TransferValidationResult } from '../../../transfers';
+import type {
+    ProcessedTransfer,
+    TransferAdminOverviewData,
+    TransferRecommendation,
+    TransferValidationResult,
+} from '../../../transfers';
 import { LoanStatusDisplay } from '../../../transfers';
 import { selectionOrScoringGameweek, transfersAdminAvailableGameweeks } from '../../lib/transfers-gameweek';
 import type { AdminDataContext } from '../../types/admin-orchestrator-types';
@@ -22,7 +27,7 @@ import { AdminMessage } from '../ui/admin-message';
 import styles from './transfers-section.module.css';
 
 /** Badge wording: a New Player Request reads "Pending Draw"; the others read as they stand. */
-const recommendationLabel = (recommendation: string): string =>
+const recommendationLabel = (recommendation: TransferRecommendation): string =>
     recommendation === 'PENDING_DRAW' ? 'Pending Draw' : recommendation;
 
 interface TransfersSectionProps {

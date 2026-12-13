@@ -1,3 +1,5 @@
+/* Location: app/transfers/lib/validators/new-player-validator.test.ts */
+
 import { describe, expect, it } from 'vitest';
 import type { EnhancedPlayerData } from '../../../_shared/types/player-types';
 import {

@@ -469,7 +469,7 @@ function SelectorReview({
             {journeyIssues.length > 0 ? (
                 <section
                     aria-label={hasRuleProblem ? 'Rule problems' : 'Things to check'}
-                    className={hasRuleProblem ? styles.validationErrors : styles.validationWarnings}
+                    className={`${styles.issueBox} ${hasRuleProblem ? styles.ruleProblem : styles.thingsToCheck}`}
                 >
                     {journeyIssues.map((issue, index) => (
                         <div

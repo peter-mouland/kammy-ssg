@@ -41,9 +41,9 @@ export interface TransferValidationResult {
 }
 
 /**
- * Admin recommendation for transfer
+ * What admin is recommended to do with a transfer. PENDING_DRAW is a New Player Request,
+ * which is never approved: the scorers make the draw by hand.
  */
-/** PENDING_DRAW: a New Player Request, which is never approved. The scorers draw by hand. */
 export type TransferRecommendation = 'APPROVE' | 'REJECT' | 'REVIEW' | 'PENDING_DRAW';
 
 /**
