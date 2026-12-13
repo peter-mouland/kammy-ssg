@@ -129,6 +129,15 @@ export function fixtureSheetsHandlers(store: FixtureSheetStore): RequestHandler[
                 },
             });
         }),
+
+        http.post(`${SHEETS_VALUES_URL}\\:clear`, ({ params }) => {
+            const range = rangeOf(params);
+            store.clear(tabNameFromRange(range));
+            return HttpResponse.json({
+                spreadsheetId: String(params.id),
+                clearedRange: range,
+            });
+        }),
     ];
 }
 

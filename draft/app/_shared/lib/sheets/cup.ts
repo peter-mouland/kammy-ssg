@@ -5,7 +5,14 @@ import type { CupBracketRow, CupConfigRow, CupSheetData, CupSubmissionRow } from
 import { CACHE_KEYS, getCacheTTL, getInvalidationKeys } from '../cache/cache-config';
 import { dataCache } from '../cache/data-cache.service';
 import { convertToRowsWithHeaders, getCachedHeaders, setCachedHeaders } from './cache/utils';
-import { appendToSheet, createAppError, readSheetRange, type SheetRange, writeSheetRange } from './utils/common';
+import {
+    appendToSheet,
+    clearSheetRange,
+    createAppError,
+    readSheetRange,
+    type SheetRange,
+    writeSheetRange,
+} from './utils/common';
 import { readDataFromSheet } from './utils/read-data-from-sheets';
 
 // The cup is cross-division, so submissions live in a single tab (not per-division).
@@ -186,15 +193,21 @@ export async function readCupConfigRows(): Promise<CupConfigRow[]> {
 }
 
 export async function writeCupConfigRows(configRows: CupConfigRow[]): Promise<void> {
+    let cleared = false;
     try {
         const spreadsheetId = process.env.GOOGLE_SHEETS_ID as string;
         const rows = [['Key', 'Value'], ...configRows.map((r) => [r.key, r.value])];
-        // Overwrite (not append) so the config is a single authoritative block.
+        // Clear then write so removing/shortening keys leaves no stale trailing rows.
         const range: SheetRange = { spreadsheetId, range: `'${CUP_CONFIG_SHEET_NAME}'!A:B` };
+        await clearSheetRange(range);
+        cleared = true;
         await writeSheetRange(range, rows);
-        dataCache.invalidateMultiple(getInvalidationKeys('CUP_CONFIG_CHANGED'));
     } catch (error) {
         throw createAppError('CUP_CONFIG_WRITE_ERROR', 'Failed to write cup config to sheet', error);
+    } finally {
+        if (cleared) {
+            dataCache.invalidateMultiple(getInvalidationKeys('CUP_CONFIG_CHANGED'));
+        }
     }
 }
 
@@ -257,6 +270,7 @@ export async function readCupBracketRows(): Promise<CupBracketRow[]> {
 }
 
 export async function writeCupBracketRows(matchups: CupBracketRow[]): Promise<void> {
+    let cleared = false;
     try {
         const spreadsheetId = process.env.GOOGLE_SHEETS_ID as string;
         const rows = [
@@ -275,9 +289,14 @@ export async function writeCupBracketRows(matchups: CupBracketRow[]): Promise<vo
             ]),
         ];
         const range: SheetRange = { spreadsheetId, range: `'${CUP_BRACKET_SHEET_NAME}'!A:J` };
+        await clearSheetRange(range);
+        cleared = true;
         await writeSheetRange(range, rows);
-        dataCache.invalidateMultiple(getInvalidationKeys('CUP_BRACKET_UPDATED'));
     } catch (error) {
         throw createAppError('CUP_BRACKET_WRITE_ERROR', 'Failed to write cup bracket to sheet', error);
+    } finally {
+        if (cleared) {
+            dataCache.invalidateMultiple(getInvalidationKeys('CUP_BRACKET_UPDATED'));
+        }
     }
 }

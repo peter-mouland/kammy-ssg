@@ -135,6 +135,9 @@ const seed = (gw4: { start: string; end: string; finished?: boolean } = FINISHED
 const captureWrite = () => {
     const sent: (string | number)[][][] = [];
     server.use(
+        http.post('https://sheets.googleapis.com/v4/spreadsheets/:id/values/:range\\:clear', ({ params }) =>
+            HttpResponse.json({ clearedRange: String(params.range) }),
+        ),
         http.put('https://sheets.googleapis.com/v4/spreadsheets/:id/values/:range', async ({ request }) => {
             const body = (await request.json()) as { values: (string | number)[][] };
             sent.push(body.values);

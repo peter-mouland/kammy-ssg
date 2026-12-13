@@ -72,6 +72,14 @@ export abstract class SheetStore {
         });
     }
 
+    /**
+     * `values.clear` -- wipes the entire tab's cell values so a shorter overwrite leaves no
+     * trailing rows. Ignores sub-range bounds (sufficient for full-tab clears like `A:B` or `A:J`).
+     */
+    clear(tab: string): void {
+        this.tabs.set(tab, []);
+    }
+
     /** Back to the seeded rows, for the next scenario. */
     reset(): void {
         this.tabs.clear();

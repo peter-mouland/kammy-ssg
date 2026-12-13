@@ -174,6 +174,15 @@ export function sheetHandlers(tabs: Record<string, SheetCell[][]>): {
                     },
                 });
             }),
+
+            http.post(`${SHEETS_VALUES_URL}\\:clear`, ({ params }) => {
+                const range = decodeURIComponent(String(params.range));
+                store.clear(tabNameFromRange(range));
+                return HttpResponse.json({
+                    spreadsheetId: String(params.id),
+                    clearedRange: range,
+                });
+            }),
         ],
     };
 }
