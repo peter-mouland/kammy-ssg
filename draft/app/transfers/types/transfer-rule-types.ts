@@ -80,6 +80,7 @@ export interface TransferAdminOverviewData {
         autoApproved: number;
         autoRejected: number;
         needsReview: number;
+        pendingDraw: number;
     };
     divisionRosters: RosterByManagerId;
     validationContext: TransferRuleContext;

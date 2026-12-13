@@ -129,6 +129,11 @@
     color: var(--color-warning);
 }
 
+.stat_badge.pendingDraw {
+    background: var(--color-gray-100);
+    color: var(--color-gray-700);
+}
+
 .stat_badge.review {
     background: var(--color-info-light);
     color: var(--color-info);

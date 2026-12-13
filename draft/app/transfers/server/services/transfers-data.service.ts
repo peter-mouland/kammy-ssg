@@ -77,6 +77,7 @@ export async function getTransfersDataForDivision(divisionId: DivisionId, gamewe
             autoApproved: transfers.filter((t) => t.recommendation === 'APPROVE').length,
             autoRejected: transfers.filter((t) => t.recommendation === 'REJECT').length,
             needsReview: transfers.filter((t) => t.recommendation === 'REVIEW').length,
+            pendingDraw: transfers.filter((t) => t.recommendation === 'PENDING_DRAW').length,
         };
 
         console.log(
@@ -109,6 +110,7 @@ export async function getTransfersDataForDivision(divisionId: DivisionId, gamewe
                 autoApproved: 0,
                 autoRejected: 0,
                 needsReview: 0,
+                pendingDraw: 0,
             },
             divisionRosters: {},
             validationContext: {},

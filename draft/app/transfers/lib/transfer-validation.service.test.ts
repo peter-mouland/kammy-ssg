@@ -53,6 +53,10 @@ describe('validateTransfers with two managers in the same draw', () => {
 
         expect(JSON.stringify(rosters)).toBe(before);
         expect(result.transferValidations.map((item) => item.recommendation)).toEqual(['PENDING_DRAW', 'PENDING_DRAW']);
+        expect(result.summary.pendingDraw).toBe(2);
+        expect(result.transferValidations[0].validation.summary).toBe(
+            "Entered in the draw. Nothing changes until the winner's Transfer is added.",
+        );
     });
 });
 

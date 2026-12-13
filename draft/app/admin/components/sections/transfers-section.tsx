@@ -45,6 +45,7 @@ interface GameweekTransfersData {
         reject: number;
         pending: number;
         needsReview: number;
+        pendingDraw: number;
     };
 }
 
@@ -290,6 +291,9 @@ function GameweekTransfersSection({
                     <span className={`${styles.stat_badge} ${styles.review}`}>
                         {gameweekInfo.summary.needsReview} need review
                     </span>
+                    <span className={`${styles.stat_badge} ${styles.pendingDraw}`}>
+                        {gameweekInfo.summary.pendingDraw} pending draw
+                    </span>
                 </div>
             </div>
 
@@ -414,7 +418,7 @@ function groupTransfersByGameweek(
             gameweekMap.set(gameweek, {
                 gameweekData: transfer.gameweekData,
                 transfers: [],
-                summary: { approve: 0, reject: 0, pending: 0, needsReview: 0 },
+                summary: { approve: 0, reject: 0, pending: 0, needsReview: 0, pendingDraw: 0 },
             });
         }
 
@@ -431,6 +435,9 @@ function groupTransfersByGameweek(
                 break;
             case 'REVIEW':
                 gameweekData.summary.needsReview++;
+                break;
+            case 'PENDING_DRAW':
+                gameweekData.summary.pendingDraw++;
                 break;
         }
 
