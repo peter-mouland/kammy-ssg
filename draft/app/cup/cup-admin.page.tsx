@@ -169,7 +169,7 @@ export function CupAdminPage() {
                 <h2 className={styles.sectionTitle}>Round of 16 draw</h2>
                 <p className={styles.hint}>
                     {data.qualifiers.length} qualifier{data.qualifiers.length === 1 ? '' : 's'} so far. Generating the
-                    draw randomly pairs the top 16 and overwrites any existing bracket.
+                    draw randomly pairs the top 16 (locked once knockout results are recorded).
                 </p>
                 <Form method="post">
                     <input type="hidden" name="actionType" value="generateDraw" />

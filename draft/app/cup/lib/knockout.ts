@@ -136,6 +136,35 @@ export function nextPlayoffTie(bracket: CupMatchup[]): number {
     );
 }
 
+/** Whether a manager is drawn in a given knockout stage on the bracket. */
+export function isManagerInStageDraw(bracket: CupMatchup[], stage: CupStageId, manager: ManagerId): boolean {
+    return bracket.some((matchup) => matchup.stage === stage && (matchup.home === manager || matchup.away === manager));
+}
+
+/**
+ * Managers eligible for autopick in a knockout or play-off round: both sides of
+ * every paired, unresolved tie for that stage/gameweek. Byes (`!home || !away`)
+ * and ties that already have a `winner` are excluded consistently across both
+ * knockout and play-off rounds.
+ */
+export function activeAutopickManagers(
+    bracket: CupMatchup[],
+    round: CupRound,
+): { hasStageTies: boolean; managers: Set<ManagerId> } {
+    const stageTies = bracket.filter((matchup) =>
+        round.stage === 'playoff'
+            ? matchup.stage === 'playoff' && matchup.gameweek === round.gameweek
+            : matchup.stage === round.stage,
+    );
+    const managers = new Set<ManagerId>();
+    for (const tie of stageTies) {
+        if (!tie.home || !tie.away || tie.winner) continue;
+        managers.add(tie.home);
+        managers.add(tie.away);
+    }
+    return { hasStageTies: stageTies.length > 0, managers };
+}
+
 /**
  * Rank-order tiebreak (rule 4.8): with aggregates level, compare the combined
  * scores of each side's first-entered players, then second, then third. Each

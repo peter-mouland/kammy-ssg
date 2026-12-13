@@ -8,8 +8,9 @@ import { readDivisions } from '../_shared/lib/sheets/divisions';
 import { readPlayerGameweekPointsFromSheet } from '../_shared/lib/sheets/player-gw-points';
 import { readUserTeams } from '../_shared/lib/sheets/user-teams';
 import { CupAdminPage } from './cup-admin.page';
+import { buildGameweekOptions, parseAndValidateCupConfigForm } from './lib/cup-config';
 import { leagueName } from './lib/cup-leagues';
-import { fisherYatesShuffle, pairIntoMatchups } from './lib/knockout';
+import { fisherYatesShuffle, pairIntoMatchups, playoffRoundsFromBracket } from './lib/knockout';
 import {
     readCupBracket,
     readCupConfig,
@@ -28,13 +29,6 @@ interface CupAdminActionData {
     message?: string;
 }
 
-function parseGameweekList(value: string): number[] {
-    return value
-        .split(',')
-        .map((part) => Number.parseInt(part.trim(), 10))
-        .filter((n) => !Number.isNaN(n));
-}
-
 export async function loader(_args: LoaderFunctionArgs) {
     try {
         const [config, bracket, submissions, pointsRows, userTeams] = await Promise.all([
@@ -51,19 +45,25 @@ export async function loader(_args: LoaderFunctionArgs) {
         let managerCount = 0;
         let divisionsError = false;
         if (config) {
-            const { getCupStandings } = await import('./server/cup.server');
-            qualifiers = getCupStandings({ userTeams, cupConfig: config, submissions, pointsRows }).qualifiers;
-            const { gameweekOptionLabel, resolveCupRounds } = await import('./lib/cup-config');
-            gameweekOptions = resolveCupRounds(config).map((r) => ({
-                gameweek: r.gameweek,
-                label: gameweekOptionLabel(r),
-            }));
             // A failed Divisions read is an outage, not zero managers: say so
-            // on the page rather than letting the count read as a data problem.
+            // on the page rather than letting the count read as a data problem
+            // or ranking managers from non-cup divisions as qualifiers.
             const divisions = await readDivisions().catch(() => null);
-            if (divisions === null) divisionsError = true;
-            const eligible = divisions === null ? [] : cupEligibleManagers(userTeams, divisions);
-            managerCount = eligible.length;
+            if (divisions === null) {
+                divisionsError = true;
+            } else {
+                const eligible = cupEligibleManagers(userTeams, divisions);
+                managerCount = eligible.length;
+
+                const { getCupStandings } = await import('./server/cup.server');
+                qualifiers = getCupStandings({
+                    userTeams: eligible,
+                    cupConfig: config,
+                    submissions,
+                    pointsRows,
+                }).qualifiers;
+            }
+            gameweekOptions = buildGameweekOptions(config, playoffRoundsFromBracket(bracket, { openOnly: true }));
             const userNameById = new Map(userTeams.map((team) => [team.userId, team.userName]));
             leagues = (config.leagues ?? []).map((managerIds, index) => ({
                 name: leagueName(index),
@@ -99,17 +99,24 @@ export async function action({ request, context }: ActionFunctionArgs) {
         const actionType = String(formData.get('actionType') ?? '');
 
         if (actionType === 'setConfig') {
+            const parsed = parseAndValidateCupConfigForm({
+                league: String(formData.get('league') ?? ''),
+                r16: String(formData.get('r16') ?? ''),
+                qf: String(formData.get('qf') ?? ''),
+                sf: String(formData.get('sf') ?? ''),
+                final: String(formData.get('final') ?? ''),
+            });
+            if (!parsed.valid) {
+                return data<CupAdminActionData>({ success: false, error: parsed.error });
+            }
+
             // Generated leagues live in the same config rows: keep them, or saving
             // gameweeks would silently un-generate the leagues. A failed read
             // must fail the save, not default the leagues to empty.
             const existing = await readCupConfig();
             const config: CupConfig = {
                 season: String(formData.get('season') ?? ''),
-                league: parseGameweekList(String(formData.get('league') ?? '')),
-                r16: parseGameweekList(String(formData.get('r16') ?? '')).slice(0, 2) as [number, number],
-                qf: parseGameweekList(String(formData.get('qf') ?? '')).slice(0, 2) as [number, number],
-                sf: parseGameweekList(String(formData.get('sf') ?? '')).slice(0, 2) as [number, number],
-                final: Number.parseInt(String(formData.get('final') ?? ''), 10),
+                ...parsed.gameweeks,
                 leagueSize: existing.leagueSize ?? 0,
                 leagues: existing.leagues ?? [],
             };
@@ -177,12 +184,27 @@ export async function action({ request, context }: ActionFunctionArgs) {
         }
 
         if (actionType === 'generateDraw') {
-            const [config, submissions, pointsRows, userTeams] = await Promise.all([
+            // Do not swallow readCupBracket() failures: a transient Sheets error
+            // must abort rather than make a live bracket look empty and clobber it.
+            const [config, bracket, submissions, pointsRows, allUserTeams, divisions] = await Promise.all([
                 readCupConfig(),
+                readCupBracket(),
                 readCupSubmissions(),
                 readPlayerGameweekPointsFromSheet(),
                 readUserTeams(),
+                readDivisions(),
             ]);
+            const hasKnockoutResults = bracket.some(
+                (matchup) =>
+                    matchup.winner || matchup.homeAggregate !== undefined || matchup.awayAggregate !== undefined,
+            );
+            if (hasKnockoutResults) {
+                return data<CupAdminActionData>({
+                    success: false,
+                    error: 'Cannot regenerate the Round of 16 draw once knockout results have been recorded.',
+                });
+            }
+            const userTeams = cupEligibleManagers(allUserTeams, divisions);
             const { getCupStandings } = await import('./server/cup.server');
             const { qualifiers } = getCupStandings({ userTeams, cupConfig: config, submissions, pointsRows });
             if (qualifiers.length < 2) {

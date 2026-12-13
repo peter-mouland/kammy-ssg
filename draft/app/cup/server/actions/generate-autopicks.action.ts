@@ -13,8 +13,10 @@ import {
 import { type AutopickCandidate, planAutopicks } from '../../lib/autopick';
 import { getRoundForGameweek } from '../../lib/cup-config';
 import { isDeadlinePassed } from '../../lib/cup-deadlines';
+import { CUP_STAGES } from '../../lib/cup-rules';
 import { findCountingSubmission } from '../../lib/cup-submission';
-import { addCupSubmission, readCupConfig, readCupSubmissions } from '../cup-sheets';
+import { activeAutopickManagers, playoffRoundsFromBracket } from '../../lib/knockout';
+import { addCupSubmission, readCupBracket, readCupConfig, readCupSubmissions } from '../cup-sheets';
 
 export interface GenerateAutopicksResult {
     success: boolean;
@@ -23,16 +25,23 @@ export interface GenerateAutopicksResult {
 }
 
 /**
- * Generate autopicks (rule 4.6) for every cup-eligible manager missing a
- * counting submission in a round. Pure planning lives in `planAutopicks`
- * (unit-tested); this wrapper only does I/O: reads, squad lookups, and appends.
+ * Generate autopicks (rule 4.6) for every active manager missing a counting
+ * submission in a round. In the league stage every cup-eligible manager is
+ * active; in knockout rounds and play-offs only managers paired in unresolved
+ * ties on the bracket for that stage/gameweek are autopicked so eliminated
+ * managers never receive bogus autopicks.
  */
 export async function generateAutopicksAction(input: { gameweek: number }): Promise<GenerateAutopicksResult> {
     const { gameweek } = input;
 
     // Fail fast on a bad gameweek before the heavier user-team reads.
     const [cupConfig, submissions] = await Promise.all([readCupConfig(), readCupSubmissions()]);
-    const round = getRoundForGameweek(cupConfig, gameweek);
+    const configRound = getRoundForGameweek(cupConfig, gameweek);
+    // Only read the bracket when the round is knockout or could be a play-off;
+    // never swallow bracket read failures on knockout/play-off rounds.
+    const bracket = configRound?.stage === 'league' ? [] : await readCupBracket();
+    const extraRounds = configRound ? [] : playoffRoundsFromBracket(bracket, { openOnly: true });
+    const round = configRound ?? getRoundForGameweek(cupConfig, gameweek, extraRounds);
     if (!round) {
         return { success: false, error: `Gameweek ${gameweek} is not part of the cup.` };
     }
@@ -47,8 +56,23 @@ export async function generateAutopicksAction(input: { gameweek: number }): Prom
             error: `Gameweek ${gameweek} is still open for submissions. Autopick after the deadline.`,
         };
     }
+
+    // In knockout stages and play-offs, only managers still in unresolved ties
+    // for that stage/gameweek can be autopicked. Require a drawn bracket first.
+    let activeManagerIds: Set<string> | null = null;
+    if (round.stage !== 'league') {
+        const { hasStageTies, managers } = activeAutopickManagers(bracket, round);
+        if (!hasStageTies) {
+            return { success: false, error: `No ${CUP_STAGES[round.stage].label} ties on the bracket yet.` };
+        }
+        activeManagerIds = managers;
+    }
+
     const [allUserTeams, divisions] = await Promise.all([readUserTeams(), readDivisions()]);
-    const userTeams = cupEligibleManagers(allUserTeams, divisions);
+    const eligibleTeams = cupEligibleManagers(allUserTeams, divisions);
+    const userTeams = activeManagerIds
+        ? eligibleTeams.filter((team) => activeManagerIds.has(team.userId))
+        : eligibleTeams;
 
     // Find each division's latest scored gameweek once and read that one
     // document for the managers in it. A manager absent from that document
