@@ -5,7 +5,11 @@ import { fplApiCache } from '../../../_shared/lib/fpl/api-cache';
 import { cupEligibleManagers } from '../../../_shared/lib/league-divisions';
 import { readDivisions } from '../../../_shared/lib/sheets/divisions';
 import { readUserTeams } from '../../../_shared/lib/sheets/user-teams';
-import { getTeamsForGameweek } from '../../../scoring/index.server';
+import {
+    getDivisionTeamsDocument,
+    getLatestScoredGameweek,
+    getLatestTeamsForGameweek,
+} from '../../../scoring/index.server';
 import { type AutopickCandidate, planAutopicks } from '../../lib/autopick';
 import { getRoundForGameweek } from '../../lib/cup-config';
 import { isDeadlinePassed } from '../../lib/cup-deadlines';
@@ -37,19 +41,42 @@ export async function generateAutopicksAction(input: { gameweek: number }): Prom
     const events = await fplApiCache.getFplEvents();
     const gameweekData = events.find((event) => event.fplEvent.id === gameweek);
     if (!gameweekData || !isDeadlinePassed(gameweekData)) {
-        return { success: false, error: `Gameweek ${gameweek} is still open for submissions. Autopick after the deadline.` };
+        return {
+            success: false,
+            error: `Gameweek ${gameweek} is still open for submissions. Autopick after the deadline.`,
+        };
     }
     const [allUserTeams, divisions] = await Promise.all([readUserTeams(), readDivisions()]);
     const userTeams = cupEligibleManagers(allUserTeams, divisions);
 
-    const candidates: AutopickCandidate[] = [];
-    for (const team of userTeams) {
-        // Skip squad lookups for managers who already submitted: the plan
-        // would skip them anyway, and each lookup is a Firestore read.
-        if (submissions.some((s) => s.manager === team.userId && s.gameweek === gameweek)) continue;
-        const squad = await getTeamsForGameweek(team.divisionId, team.userId, gameweek);
-        candidates.push({ manager: team.userId, division: team.divisionId, roster: squad ? squad.roster : null });
+    // Find each division's latest scored gameweek once and read that one
+    // document for the managers in it. A manager absent from that document
+    // falls back per manager to their most recent squad (which walks earlier
+    // documents, so the fallback path costs more reads), the same squad the
+    // picker and submit read: without that, they could be neither autopicked
+    // nor resolved.
+    const missing = userTeams.filter(
+        (team) => !submissions.some((s) => s.manager === team.userId && s.gameweek === gameweek),
+    );
+    const rosterByManager = new Map<string, AutopickCandidate['roster']>();
+    for (const divisionId of [...new Set(missing.map((team) => team.divisionId))]) {
+        const latestScored = await getLatestScoredGameweek(divisionId, gameweek);
+        const divisionDoc = latestScored === null ? null : await getDivisionTeamsDocument(divisionId, latestScored);
+        for (const team of missing.filter((candidate) => candidate.divisionId === divisionId)) {
+            const roster = divisionDoc?.teams[team.userId]?.roster;
+            if (roster) {
+                rosterByManager.set(team.userId, roster);
+            } else {
+                const fallback = await getLatestTeamsForGameweek(divisionId, team.userId, gameweek);
+                rosterByManager.set(team.userId, fallback ? fallback.roster : null);
+            }
+        }
     }
+    const candidates: AutopickCandidate[] = missing.map((team) => ({
+        manager: team.userId,
+        division: team.divisionId,
+        roster: rosterByManager.get(team.userId) ?? null,
+    }));
 
     const now = clockNow();
     const outcome = planAutopicks({ candidates, submissions, cupConfig, round, gameweek, now });
