@@ -110,8 +110,8 @@ export async function action({ request, context }: ActionFunctionArgs) {
                 qf: parseGameweekList(String(formData.get('qf') ?? '')).slice(0, 2) as [number, number],
                 sf: parseGameweekList(String(formData.get('sf') ?? '')).slice(0, 2) as [number, number],
                 final: Number.parseInt(String(formData.get('final') ?? ''), 10),
-                leagueSize: existing?.leagueSize ?? 0,
-                leagues: existing?.leagues ?? [],
+                leagueSize: existing.leagueSize ?? 0,
+                leagues: existing.leagues ?? [],
             };
             await writeCupConfig(config);
             return data<CupAdminActionData>({ success: true, message: 'Cup gameweeks saved.' });
