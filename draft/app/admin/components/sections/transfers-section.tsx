@@ -10,7 +10,12 @@ import { Table, type TableColumn } from '../../../_shared/components/table';
 import type { FplTeam, GameWeekData } from '../../../_shared/lib/fpl/fpl-types';
 import type { DivisionSheetData, ManagerId, PositionSlotKey } from '../../../_shared/types/league-types';
 import type { RosterPlayer } from '../../../_shared/types/squad-types';
-import type { ProcessedTransfer, TransferAdminOverviewData, TransferValidationResult } from '../../../transfers';
+import type {
+    ProcessedTransfer,
+    TransferAdminOverviewData,
+    TransferRecommendation,
+    TransferValidationResult,
+} from '../../../transfers';
 import { LoanStatusDisplay } from '../../../transfers';
 import { selectionOrScoringGameweek, transfersAdminAvailableGameweeks } from '../../lib/transfers-gameweek';
 import type { AdminDataContext } from '../../types/admin-orchestrator-types';
@@ -20,6 +25,10 @@ import { AdminContainer } from '../layout/admin-container';
 import { AdminSection } from '../layout/admin-section';
 import { AdminMessage } from '../ui/admin-message';
 import styles from './transfers-section.module.css';
+
+/** Badge wording: a New Player Request reads "Pending Draw"; the others read as they stand. */
+const recommendationLabel = (recommendation: TransferRecommendation): string =>
+    recommendation === 'PENDING_DRAW' ? 'Pending Draw' : recommendation;
 
 interface TransfersSectionProps {
     divisions: DivisionSheetData[];
@@ -41,6 +50,7 @@ interface GameweekTransfersData {
         reject: number;
         pending: number;
         needsReview: number;
+        pendingDraw: number;
     };
 }
 
@@ -205,7 +215,7 @@ function GameweekTransfersSection({
                     <span
                         className={`${styles.recommendation_badge} ${styles[`rec_${item.validation.recommendation.toLowerCase()}`]}`}
                     >
-                        {item.validation.recommendation}
+                        {recommendationLabel(item.validation.recommendation)}
                     </span>
                 </RecommendationTooltip>
             ),
@@ -285,6 +295,9 @@ function GameweekTransfersSection({
                     </span>
                     <span className={`${styles.stat_badge} ${styles.review}`}>
                         {gameweekInfo.summary.needsReview} need review
+                    </span>
+                    <span className={`${styles.stat_badge} ${styles.pendingDraw}`}>
+                        {gameweekInfo.summary.pendingDraw} pending draw
                     </span>
                 </div>
             </div>
@@ -410,7 +423,7 @@ function groupTransfersByGameweek(
             gameweekMap.set(gameweek, {
                 gameweekData: transfer.gameweekData,
                 transfers: [],
-                summary: { approve: 0, reject: 0, pending: 0, needsReview: 0 },
+                summary: { approve: 0, reject: 0, pending: 0, needsReview: 0, pendingDraw: 0 },
             });
         }
 
@@ -427,6 +440,9 @@ function groupTransfersByGameweek(
                 break;
             case 'REVIEW':
                 gameweekData.summary.needsReview++;
+                break;
+            case 'PENDING_DRAW':
+                gameweekData.summary.pendingDraw++;
                 break;
         }
 

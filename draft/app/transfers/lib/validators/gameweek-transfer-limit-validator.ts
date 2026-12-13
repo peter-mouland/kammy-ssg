@@ -6,12 +6,14 @@ import type { ProcessedTransfer, TransferType } from '../../types/transfer-types
 
 // const description = 'Limit number of transfers per manager per gameweek';
 
+/** Transfers (adds/drops) a manager may make each gameweek, rule 3.4. */
+export const maxTransfersPerGameweek = 2;
+
 /**
  * Validate gameweek transfer limit
  */
 export function validateGameweekTransferLimit(context: TransferRuleContext): RuleValidationResult {
     // Get parameters with defaults
-    const maxTransfersPerGameweek = 2;
     const maxSwapsPerGameweek = Number.POSITIVE_INFINITY;
     const maxNewPlayersPerGameweek = Number.POSITIVE_INFINITY;
     const maxTradesPerGameweek = Number.POSITIVE_INFINITY;

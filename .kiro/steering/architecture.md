@@ -200,6 +200,8 @@ Submitted by managers, approved/rejected by admins via the Admin UI. Loans track
 
 **Validation runs in sequence and applies what passes.** `validateTransfers` checks a gameweek's transfers in time order, and applies each one that passes to `divisionRosters` before checking the next. That pass feeds both `/admin/transfers` (its APPROVE/REJECT recommendations) and the rosters the transfer page validates against. So any change to a validator changes what admin is told to approve and what later transfers see. Check a validator change against that sequence, with more than one manager, not only against a single transfer in isolation.
 
+**A `NEW_PLAYER` request is a name in a draw, never a transaction.** It never changes a squad, whatever its status, and any number of managers can request the same player. Admin sees it as `PENDING_DRAW`. The draw is made by hand: the scorers clear the player's `new` flag, then add an approved `TRANSFER` for the winner, and that row is what changes ownership.
+
 ### Cup
 A **cross-division** knockout — the one feature that ignores division boundaries. Rules live in `cup/lib/cup-rules.ts`.
 

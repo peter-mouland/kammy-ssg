@@ -34,6 +34,7 @@ interface SequentialValidationResult {
         approved: number;
         rejected: number;
         needsReview: number;
+        pendingDraw: number;
     };
 }
 
@@ -72,6 +73,9 @@ async function validateTransfer(
     let recommendation: TransferRecommendation;
     if (blockingFailures.length > 0) {
         recommendation = 'REJECT';
+    } else if (transfer.transferType === 'NEW_PLAYER') {
+        // A request only enters a draw, contested or not. Nothing to approve until it's made.
+        recommendation = 'PENDING_DRAW';
     } else if (warnings.length > 0) {
         recommendation = 'REVIEW';
     } else {
@@ -110,6 +114,7 @@ export async function validateTransfers(
         approved: 0,
         rejected: 0,
         needsReview: 0,
+        pendingDraw: 0,
     };
 
     // Process each transfer in sequence
@@ -136,6 +141,9 @@ export async function validateTransfers(
             case 'REVIEW':
                 summary.needsReview++;
                 break;
+            case 'PENDING_DRAW':
+                summary.pendingDraw++;
+                break;
         }
 
         transferValidations.push({
@@ -160,6 +168,10 @@ function createValidationSummary(ruleResults: RuleValidationResult[], recommenda
 
     if (recommendation === 'APPROVE') {
         return `All ${ruleResults.length} rules passed. Recommended for approval.`;
+    }
+
+    if (recommendation === 'PENDING_DRAW') {
+        return "Entered in the draw. Nothing changes until the winner's Transfer is added.";
     }
 
     if (recommendation === 'REJECT') {

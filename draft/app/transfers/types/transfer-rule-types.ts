@@ -41,9 +41,10 @@ export interface TransferValidationResult {
 }
 
 /**
- * Admin recommendation for transfer
+ * What admin is recommended to do with a transfer. PENDING_DRAW is a New Player Request,
+ * which is never approved: the scorers make the draw by hand.
  */
-export type TransferRecommendation = 'APPROVE' | 'REJECT' | 'REVIEW';
+export type TransferRecommendation = 'APPROVE' | 'REJECT' | 'REVIEW' | 'PENDING_DRAW';
 
 /**
  * Transfer rule validation context
@@ -79,6 +80,7 @@ export interface TransferAdminOverviewData {
         autoApproved: number;
         autoRejected: number;
         needsReview: number;
+        pendingDraw: number;
     };
     divisionRosters: RosterByManagerId;
     validationContext: TransferRuleContext;

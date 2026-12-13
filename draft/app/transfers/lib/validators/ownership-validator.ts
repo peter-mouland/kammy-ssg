@@ -45,7 +45,7 @@ export function ownershipLimit(context: TransferRuleContext): RuleValidationResu
                 ruleId: 'ownership',
                 ruleName: 'Ownership',
                 passed: false,
-                message: 'At least one player involved must be owned',
+                message: 'A loan needs a player owned by a manager on one side',
                 severity: 'blocking',
             };
         }
@@ -55,7 +55,7 @@ export function ownershipLimit(context: TransferRuleContext): RuleValidationResu
                 ruleId: 'ownership',
                 ruleName: 'Ownership',
                 passed: false,
-                message: 'Cannot loan in your own player',
+                message: "You can't loan in your own player",
                 severity: 'blocking',
             };
         }
@@ -102,7 +102,7 @@ export function ownershipLimit(context: TransferRuleContext): RuleValidationResu
             ruleId: 'ownership',
             ruleName: 'Ownership',
             passed: false,
-            message: 'unknown state',
+            message: "Couldn't work out who owns these players",
             severity: 'blocking',
         };
     } else if (transfer.transferType === 'LOAN_END') {
@@ -119,7 +119,7 @@ export function ownershipLimit(context: TransferRuleContext): RuleValidationResu
                 ruleId: 'ownership',
                 ruleName: 'Ownership',
                 passed: false,
-                message: 'end loan of play NOT in loan slot. questionable.',
+                message: "That player isn't out on loan from your squad, so there's no loan to end",
                 severity: 'blocking',
             };
         }
@@ -142,7 +142,7 @@ export function ownershipLimit(context: TransferRuleContext): RuleValidationResu
             ruleName: 'Ownership',
             passed: false,
             severity: 'blocking',
-            message: `Owned by ${playerInOwned.managerId}`,
+            message: `Owned by ${playerInOwned.managerId} — this player isn't available`,
         };
     }
 

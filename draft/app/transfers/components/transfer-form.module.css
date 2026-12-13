@@ -216,12 +216,22 @@
     color: var(--color-gray-500);
 }
 
-.validationErrors {
-    background: var(--color-error-light);
-    border: 1px solid var(--color-error-border);
+/* The review step's list of issues: red when something breaks a rule, otherwise amber. */
+.issueBox {
+    border: 1px solid;
     border-radius: var(--radius-md);
     padding: var(--spacing-4);
     margin: var(--spacing-4) 0;
+}
+
+.issueBox.ruleProblem {
+    background: var(--color-error-light);
+    border-color: var(--color-error-border);
+}
+
+.issueBox.thingsToCheck {
+    background: var(--color-warning-light);
+    border-color: var(--color-warning-border);
 }
 
 .journeyWarning {

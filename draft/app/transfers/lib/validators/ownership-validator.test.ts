@@ -26,7 +26,8 @@ describe('ownershipLimit — TRANSFER', () => {
         const transfer = makeTransfer({ transferType: 'TRANSFER', playerIn: MGR2_CB1, playerOut: PLAYER_MID1 });
         const result = ownershipLimit(makeContext(transfer));
         expect(result.passed).toBe(false);
-        expect(result.message).toMatch(/Owned by/);
+        // The whole sentence lives here; the formatter only swaps the id for a display name.
+        expect(result.message).toBe("Owned by mgr2 — this player isn't available");
     });
 
     it("blocks when playerIn is already in the requesting manager's own team", () => {
@@ -68,7 +69,7 @@ describe('ownershipLimit — LOAN_START', () => {
         });
         const result = ownershipLimit(makeContext(transfer));
         expect(result.passed).toBe(false);
-        expect(result.message).toMatch(/Cannot loan in your own player/);
+        expect(result.message).toMatch(/You can't loan in your own player/);
     });
 
     it('blocks when neither player is owned', () => {
@@ -79,7 +80,7 @@ describe('ownershipLimit — LOAN_START', () => {
         });
         const result = ownershipLimit(makeContext(transfer));
         expect(result.passed).toBe(false);
-        expect(result.message).toMatch(/At least one player involved must be owned/);
+        expect(result.message).toMatch(/A loan needs a player owned by a manager on one side/);
     });
 });
 

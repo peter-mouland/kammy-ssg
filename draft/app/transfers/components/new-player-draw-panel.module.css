@@ -1,0 +1,15 @@
+.title {
+    display: block;
+    margin-bottom: var(--spacing-2);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-gray-900);
+}
+
+.points {
+    margin: 0;
+    padding-left: var(--spacing-5);
+}
+
+.point + .point {
+    margin-top: var(--spacing-1);
+}

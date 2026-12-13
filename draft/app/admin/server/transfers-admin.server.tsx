@@ -46,6 +46,7 @@ export async function getTransfersAdminData(
                     autoApproved: 0,
                     autoRejected: 0,
                     needsReview: 0,
+                    pendingDraw: 0,
                 },
             };
         }
