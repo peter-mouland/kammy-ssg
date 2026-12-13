@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { googleAuthHandler } from '../../../test/google-sheets-msw';
 import { dataCache } from '../../cache/data-cache.service';
 import { readDivisions } from '../divisions';
-import { appendToSheet, SPREADSHEET_ID, toPlainHeaders, writeSheetRange } from './common';
+import { appendToSheet, clearSheetRange, SPREADSHEET_ID, toPlainHeaders, writeSheetRange } from './common';
 
 /**
  * **Every Sheets request must actually carry its credentials.**
@@ -52,6 +52,10 @@ const server = setupServer(
         capture(request);
         return HttpResponse.json({ updates: { updatedCells: 1 } });
     }),
+    http.post('https://sheets.googleapis.com/v4/spreadsheets/:id/values/:range\\:clear', ({ request, params }) => {
+        capture(request);
+        return HttpResponse.json({ clearedRange: String(params.range) });
+    }),
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
@@ -96,6 +100,25 @@ describe('a real Sheets write', () => {
         await writeSheetRange(range, [['id', 'spreadsheetKey', 'label', 'order', 'url']]);
 
         expect(seenAuthorization).toMatch(/^Bearer /);
+    });
+
+    it('sends Authorization and JSON content type when clearing a range', async () => {
+        await clearSheetRange(range);
+
+        expect(seenAuthorization).toMatch(/^Bearer /);
+        expect(seenContentType).toContain('application/json');
+    });
+
+    it('wraps a failed clear in SHEET_CLEAR_ERROR', async () => {
+        server.use(
+            http.post('https://sheets.googleapis.com/v4/spreadsheets/:id/values/:range\\:clear', () =>
+                HttpResponse.json({ error: { message: 'Permission denied' } }, { status: 403 }),
+            ),
+        );
+
+        await expect(clearSheetRange(range)).rejects.toMatchObject({
+            code: 'SHEET_CLEAR_ERROR',
+        });
     });
 
     it('still sets the JSON content type alongside the auth header', async () => {

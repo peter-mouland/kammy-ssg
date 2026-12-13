@@ -69,6 +69,13 @@ describe('sheetHandlers', () => {
         expect(store.values('Players')).toHaveLength(PLAYERS_TAB.length);
     });
 
+    it('clears a tab so a subsequent shorter write leaves no trailing rows', async () => {
+        await common.clearSheetRange(range("'Players'!A:Z"));
+        await common.writeSheetRange(range("'Players'!A:Z"), [HEADERS]);
+
+        expect(store.values('Players')).toEqual([HEADERS]);
+    });
+
     it('fails the read for a tab that was never declared, as the real API does', async () => {
         // An empty result here would make a missing tab look like an empty one, and code
         // that has to tell those apart could not be tested at all.

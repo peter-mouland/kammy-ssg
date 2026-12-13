@@ -4,7 +4,7 @@ import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { dataCache } from '../../_shared/lib/cache/data-cache.service';
-import { googleAuthHandler, sheetValuesHandler } from '../../_shared/test/google-sheets-msw';
+import { googleAuthHandler, sheetHandlers, sheetValuesHandler } from '../../_shared/test/google-sheets-msw';
 import * as sheets from './cup-sheets';
 
 // Loaded in beforeAll, not statically. `_shared/lib/sheets/utils/common.ts` reads the
@@ -137,6 +137,9 @@ describe('writing the cup config and bracket', () => {
     const captureWrite = () => {
         const sent: (string | number)[][][] = [];
         server.use(
+            http.post('https://sheets.googleapis.com/v4/spreadsheets/:id/values/:range\\:clear', ({ params }) =>
+                HttpResponse.json({ clearedRange: String(params.range) }),
+            ),
             http.put('https://sheets.googleapis.com/v4/spreadsheets/:id/values/:range', async ({ request }) => {
                 const body = (await request.json()) as { values: (string | number)[][] };
                 sent.push(body.values);
@@ -174,6 +177,71 @@ describe('writing the cup config and bracket', () => {
         expect(rows[2]).toEqual(['r16', 2, 'cat', 'dee', '', '', '', '', '', '']);
     });
 
+    it('clears stale trailing rows when overwriting a longer config with a shorter one', async () => {
+        const { handlers, store } = sheetHandlers({
+            CupConfig: [...CUP_CONFIG_TAB, ['leagues', 'ann,bob'], ['extra', 'stale']],
+        });
+        server.use(...handlers);
+
+        await sheets.writeCupConfig({
+            season: '2526',
+            league: [1, 2, 3],
+            r16: [4, 5],
+            qf: [6, 7],
+            sf: [8, 9],
+            final: 10,
+        });
+
+        expect(store.values('CupConfig')).toEqual(CUP_CONFIG_TAB);
+        dataCache.clear();
+        expect(await sheets.readCupConfig()).toEqual({
+            season: '2526',
+            league: [1, 2, 3],
+            r16: [4, 5],
+            qf: [6, 7],
+            sf: [8, 9],
+            final: 10,
+        });
+    });
+
+    it('clears stale trailing rows when overwriting a longer bracket with a shorter one', async () => {
+        const { handlers, store } = sheetHandlers({
+            CupBracket: [
+                ['Stage', 'Tie', 'Home', 'Away', 'HomeAggregate', 'AwayAggregate', 'Winner'],
+                ['r16', '0', 'ann', 'bob', '10', '5', 'ann'],
+                ['qf', '0', 'ann', 'cat', '8', '4', 'ann'],
+                ['sf', '0', 'ann', 'dee', '', '', ''],
+            ],
+        });
+        server.use(...handlers);
+
+        await sheets.writeCupBracket([{ stage: 'r16', tie: 0, home: 'eve', away: 'fin' }]);
+
+        expect(store.values('CupBracket')).toHaveLength(2); // header + 1 row, no stale qf/sf rows
+        dataCache.clear();
+        expect(await sheets.readCupBracket()).toEqual([{ stage: 'r16', tie: 0, home: 'eve', away: 'fin' }]);
+    });
+
+    it('invalidates cached bracket when write fails after clear succeeds', async () => {
+        const { handlers } = sheetHandlers({ CupBracket: structuredClone(CUP_BRACKET_TAB) });
+        server.use(...handlers);
+
+        // Prime the cache with the original bracket.
+        expect(await sheets.readCupBracket()).toHaveLength(2);
+
+        // Simulate a write failure after clear has already wiped the sheet.
+        server.use(
+            http.put('https://sheets.googleapis.com/v4/spreadsheets/:id/values/:range', () =>
+                HttpResponse.json({ error: { message: 'Permission denied' } }, { status: 403 }),
+            ),
+        );
+
+        await expect(sheets.writeCupBracket([{ stage: 'r16', tie: 0, home: 'eve', away: 'fin' }])).rejects.toThrow();
+
+        // Subsequent read must not serve the pre-clear cached rows.
+        expect(await sheets.readCupBracket()).toEqual([]);
+    });
+
     it('round-trips a play-off tie’s gameweek', async () => {
         server.use(
             sheetValuesHandler({
@@ -200,7 +268,18 @@ describe('writing the cup config and bracket', () => {
             sheetValuesHandler({
                 CupConfig: CUP_CONFIG_TAB,
                 CupBracket: [
-                    ['Stage', 'Tie', 'Home', 'Away', 'HomeAggregate', 'AwayAggregate', 'Winner', 'Gameweek', 'ParentStage', 'ParentTie'],
+                    [
+                        'Stage',
+                        'Tie',
+                        'Home',
+                        'Away',
+                        'HomeAggregate',
+                        'AwayAggregate',
+                        'Winner',
+                        'Gameweek',
+                        'ParentStage',
+                        'ParentTie',
+                    ],
                     ['playoff', '0', 'ann', 'bob', '10', '10', 'bob', '11', 'r16', '0'],
                 ],
                 Cup: CUP_TAB,

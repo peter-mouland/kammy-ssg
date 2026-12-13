@@ -344,6 +344,24 @@ export async function writeSheetRange(
 }
 
 /**
+ * Clear a Google Sheet range so a subsequent shorter write does not leave stale trailing rows behind.
+ */
+export async function clearSheetRange(sheetRange: SheetRange): Promise<void> {
+    try {
+        await withRetry(async () => {
+            const sheetsClient = await createSheetsClient();
+            await sheetsClient.spreadsheets.values.clear({
+                spreadsheetId: sheetRange.spreadsheetId,
+                range: sheetRange.range,
+                requestBody: {},
+            });
+        }, `clearSheetRange(${sheetRange.range})`);
+    } catch (error) {
+        throw createAppError('SHEET_CLEAR_ERROR', `Failed to clear sheet range: ${sheetRange.range}`, error);
+    }
+}
+
+/**
  * Append data to a Google Sheet
  */
 export async function appendToSheet(
