@@ -100,8 +100,9 @@ export async function action({ request, context }: ActionFunctionArgs) {
 
         if (actionType === 'setConfig') {
             // Generated leagues live in the same config rows: keep them, or saving
-            // gameweeks would silently un-generate the leagues.
-            const existing = await readCupConfig().catch(() => null);
+            // gameweeks would silently un-generate the leagues. A failed read
+            // must fail the save, not default the leagues to empty.
+            const existing = await readCupConfig();
             const config: CupConfig = {
                 season: String(formData.get('season') ?? ''),
                 league: parseGameweekList(String(formData.get('league') ?? '')),
@@ -126,7 +127,7 @@ export async function action({ request, context }: ActionFunctionArgs) {
             // Never reshuffle the leagues mid-stage: once the first league
             // gameweek's deadline has passed, managers have been following
             // these tables. Same anti-clobber rule as advancing a round (#176).
-            const firstLeagueGameweek = config.league[0];
+            const firstLeagueGameweek = config.league.length > 0 ? Math.min(...config.league) : undefined;
             if (firstLeagueGameweek === undefined) {
                 return data<CupAdminActionData>({
                     success: false,
@@ -137,7 +138,13 @@ export async function action({ request, context }: ActionFunctionArgs) {
             const events = await fplApiCache.getFplEvents();
             const firstEvent = events.find((event) => event.fplEvent.id === firstLeagueGameweek);
             const { isDeadlinePassed } = await import('./lib/cup-deadlines');
-            if (firstEvent && isDeadlinePassed(firstEvent)) {
+            if (!firstEvent) {
+                return data<CupAdminActionData>({
+                    success: false,
+                    error: `Gameweek ${firstLeagueGameweek} is not in the FPL calendar, so the league stage start cannot be checked.`,
+                });
+            }
+            if (isDeadlinePassed(firstEvent)) {
                 return data<CupAdminActionData>({
                     success: false,
                     error: `The league stage started at GW${firstLeagueGameweek}, so the leagues can no longer be regenerated.`,

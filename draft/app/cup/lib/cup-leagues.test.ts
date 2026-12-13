@@ -56,7 +56,6 @@ describe('buildLeagueTables', () => {
             {
                 userName: 'Ann',
                 teamName: 'Ann FC',
-                division: 'premierLeague' as const,
                 visibility: 'revealed' as const,
             },
         ],
@@ -65,7 +64,6 @@ describe('buildLeagueTables', () => {
             {
                 userName: 'Bob',
                 teamName: 'Bob FC',
-                division: 'premierLeague' as const,
                 visibility: 'not_submitted' as const,
             },
         ],
@@ -74,7 +72,6 @@ describe('buildLeagueTables', () => {
             {
                 userName: 'Cat',
                 teamName: 'Cat FC',
-                division: 'championship' as const,
                 visibility: 'not_submitted' as const,
             },
         ],
@@ -83,7 +80,6 @@ describe('buildLeagueTables', () => {
             {
                 userName: 'Dan',
                 teamName: 'Dan FC',
-                division: 'championship' as const,
                 visibility: 'not_submitted' as const,
             },
         ],

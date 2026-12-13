@@ -140,4 +140,24 @@ describe('cup admin league generation', () => {
         expect(result.error).toMatch(/can no longer be regenerated/i);
         expect(configValue('leagues')).toBeUndefined();
     });
+
+    it('locks on the earliest league gameweek even when the saved list is unsorted', async () => {
+        await seedEvents('2020-01-02T00:00:00Z');
+        await post({
+            actionType: 'setConfig',
+            season: '2526',
+            league: '4,3',
+            r16: '5,6',
+            qf: '7,8',
+            sf: '9,10',
+            final: '11',
+        });
+        dataCache.clear();
+        await seedEvents('2020-01-02T00:00:00Z');
+
+        const result = await post({ actionType: 'generateLeagues', leagueSize: '2' });
+
+        expect(result.success).toBe(false);
+        expect(result.error).toMatch(/can no longer be regenerated/i);
+    });
 });

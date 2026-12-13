@@ -1,6 +1,6 @@
 /* Location: app/cup/lib/cup-leagues.ts */
 
-import type { DivisionId, ManagerId } from '../../_shared/types/league-types';
+import type { ManagerId } from '../../_shared/types/league-types';
 import type { CupStanding } from './cup-standings';
 import type { CupTeamVisibility } from './cup-visibility';
 import { fisherYatesShuffle } from './knockout';
@@ -51,7 +51,6 @@ export interface CupLeagueTableEntry {
     manager: ManagerId;
     userName: string;
     teamName: string;
-    division: DivisionId;
     /** League-stage points in total, across every league gameweek. */
     points: number;
     /** This gameweek's points, when the team is revealed. */
@@ -70,7 +69,6 @@ export interface CupLeagueTable {
 export interface LeagueManagerInfo {
     userName: string;
     teamName: string;
-    division: DivisionId;
     visibility: CupTeamVisibility;
     /** This gameweek's points when revealed, for the status column. */
     points?: number | null;
@@ -98,7 +96,6 @@ export function buildLeagueTables(input: {
                     manager,
                     userName: info.userName,
                     teamName: info.teamName,
-                    division: info.division,
                     points: standing?.points ?? 0,
                     gameweekPoints: info.points ?? null,
                     rank: standing?.rank ?? null,

@@ -149,4 +149,52 @@ describe('generateAutopicksAction', () => {
         expect(result.message).toContain('Autopicked 1: ann');
         expect(store.values('Cup').some((row) => row.includes('ann'))).toBe(true);
     });
+
+    // The two-document case: the latest scored document (GW2) has another
+    // manager in it but not Ann; her most recent squad is GW1's. Autopick must
+    // read the same squad the picker and submit read, or Ann can be neither
+    // autopicked nor resolved.
+    it('falls back per manager when the latest document does not contain them', async () => {
+        await dataCache.get(CACHE_KEYS.FPL.EVENTS, async () => [
+            {
+                fplEvent: { id: 3, deadline_time: '2020-01-02T00:00:00Z', finished: true },
+                start: new Date('2020-01-01T00:00:00Z'),
+                end: new Date('2020-01-02T00:00:00Z'),
+            },
+        ]);
+        const slot = (playerCode: number, playerName: string, playerPosition: string) => ({
+            player: { playerCode, playerName, playerPosition },
+        });
+        const seedDoc = async (gameweek: number, teams: RosterByManagerId) =>
+            createDivisionTeamsDocument({
+                divisionId: 'premierLeague',
+                gameweek,
+                lastUpdated: '2026-01-01T00:00:00.000Z',
+                teams,
+                metadata: {
+                    createdAt: '2026-01-01T00:00:00.000Z',
+                    updatedAt: '2026-01-01T00:00:00.000Z',
+                    pointsLastUpdated: null,
+                    pointsLastGameweek: null,
+                },
+            } as DivisionTeamsDocument);
+        await seedDoc(2, {
+            bob: { roster: { gk_0: slot(201, 'Keeper', 'gk') } },
+        } as unknown as RosterByManagerId);
+        await seedDoc(1, {
+            ann: {
+                roster: {
+                    gk_0: slot(101, 'Alpha', 'gk'),
+                    cb_0: slot(102, 'Bravo', 'cb'),
+                    fb_0: slot(103, 'Charlie', 'fb'),
+                    mid_0: slot(104, 'Delta', 'mid'),
+                },
+            },
+        } as unknown as RosterByManagerId);
+
+        const result = await generateAutopicksAction({ gameweek: 3 });
+
+        expect(result.success).toBe(true);
+        expect(result.message).toContain('Autopicked 1: ann');
+    });
 });

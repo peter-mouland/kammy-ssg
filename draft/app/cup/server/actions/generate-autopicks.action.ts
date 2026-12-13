@@ -5,7 +5,11 @@ import { fplApiCache } from '../../../_shared/lib/fpl/api-cache';
 import { cupEligibleManagers } from '../../../_shared/lib/league-divisions';
 import { readDivisions } from '../../../_shared/lib/sheets/divisions';
 import { readUserTeams } from '../../../_shared/lib/sheets/user-teams';
-import { getDivisionTeamsDocument, getLatestScoredGameweek } from '../../../scoring/index.server';
+import {
+    getDivisionTeamsDocument,
+    getLatestScoredGameweek,
+    getLatestTeamsForGameweek,
+} from '../../../scoring/index.server';
 import { type AutopickCandidate, planAutopicks } from '../../lib/autopick';
 import { getRoundForGameweek } from '../../lib/cup-config';
 import { isDeadlinePassed } from '../../lib/cup-deadlines';
@@ -45,9 +49,12 @@ export async function generateAutopicksAction(input: { gameweek: number }): Prom
     const [allUserTeams, divisions] = await Promise.all([readUserTeams(), readDivisions()]);
     const userTeams = cupEligibleManagers(allUserTeams, divisions);
 
-    // One document read per division, not one walk per manager: find each
-    // division's latest scored gameweek once, read that document, and take
-    // every missing manager's roster from it.
+    // One document read per division for the managers in it, not one walk per
+    // manager: find each division's latest scored gameweek once, read that
+    // document, and take every missing manager's roster from it. A manager
+    // absent from that document falls back per manager to their most recent
+    // squad, the same squad the picker and submit read: without that, they
+    // could be neither autopicked nor resolved.
     const missing = userTeams.filter(
         (team) => !submissions.some((s) => s.manager === team.userId && s.gameweek === gameweek),
     );
@@ -56,7 +63,13 @@ export async function generateAutopicksAction(input: { gameweek: number }): Prom
         const latestScored = await getLatestScoredGameweek(divisionId, gameweek);
         const divisionDoc = latestScored === null ? null : await getDivisionTeamsDocument(divisionId, latestScored);
         for (const team of missing.filter((candidate) => candidate.divisionId === divisionId)) {
-            rosterByManager.set(team.userId, divisionDoc?.teams[team.userId]?.roster ?? null);
+            const roster = divisionDoc?.teams[team.userId]?.roster;
+            if (roster) {
+                rosterByManager.set(team.userId, roster);
+            } else {
+                const fallback = await getLatestTeamsForGameweek(divisionId, team.userId, gameweek);
+                rosterByManager.set(team.userId, fallback ? fallback.roster : null);
+            }
         }
     }
     const candidates: AutopickCandidate[] = missing.map((team) => ({
