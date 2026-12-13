@@ -121,6 +121,7 @@ describe('readCupSubmissions', () => {
     it('normalises a submission row into the cup’s own shape', async () => {
         const [submission] = await sheets.readCupSubmissions();
 
+        expect(submission.status).toBe('CONFIRMED');
         expect(submission.manager).toBe('ann');
         expect(submission.division).toBe('premierLeague');
         expect(submission.gameweek).toBe(4);
@@ -129,6 +130,66 @@ describe('readCupSubmissions', () => {
         expect(submission.players).toEqual([101, 102, 103, 104]);
         expect(submission.submittedByAdmin).toBe(false);
         expect(submission.timestamp).toBeInstanceOf(Date);
+    });
+
+    it('maps raw sheet status values (case/whitespace/words) to typed CupSubmissionStatus', async () => {
+        server.use(
+            sheetValuesHandler({
+                CupConfig: CUP_CONFIG_TAB,
+                CupBracket: CUP_BRACKET_TAB,
+                Cup: [
+                    CUP_TAB[0],
+                    ['', '2026-08-15T12:00:00Z', 'ann', 'premierLeague', '4', 'r16', '1', '101', 'FALSE', ''],
+                    [' y ', '2026-08-15T12:01:00Z', 'bob', 'premierLeague', '4', 'r16', '1', '102', 'FALSE', ''],
+                    [' n ', '2026-08-15T12:02:00Z', 'cat', 'premierLeague', '4', 'r16', '1', '103', 'FALSE', ''],
+                    ['REJECTED', '2026-08-15T12:03:00Z', 'dee', 'premierLeague', '4', 'r16', '1', '104', 'FALSE', ''],
+                    ['confirmed', '2026-08-15T12:04:00Z', 'eve', 'premierLeague', '4', 'r16', '1', '105', 'FALSE', ''],
+                ],
+            }),
+        );
+
+        const rows = await sheets.readCupSubmissions();
+        expect(rows.map((r) => [r.manager, r.status])).toEqual([
+            ['ann', 'PENDING'],
+            ['bob', 'CONFIRMED'],
+            ['cat', 'REJECTED'],
+            ['dee', 'REJECTED'],
+            ['eve', 'CONFIRMED'],
+        ]);
+    });
+});
+
+describe('addCupSubmission', () => {
+    it('serializes PENDING, CONFIRMED, and REJECTED to sheet codes on the wire', async () => {
+        const sent: (string | number | boolean)[][][] = [];
+        server.use(
+            http.post(
+                'https://sheets.googleapis.com/v4/spreadsheets/:id/values/:range\\:append',
+                async ({ request }) => {
+                    const body = (await request.json()) as { values: (string | number | boolean)[][] };
+                    sent.push(body.values);
+                    return HttpResponse.json({ updates: { updatedCells: body.values.length } });
+                },
+            ),
+        );
+
+        const base = {
+            timestamp: new Date('2026-08-15T12:00:00Z'),
+            manager: 'ann',
+            division: 'premierLeague' as const,
+            gameweek: 4,
+            stage: 'r16' as const,
+            leg: 1,
+            players: [101, 102],
+            submittedByAdmin: false,
+            adminReason: '',
+        };
+
+        await sheets.addCupSubmission({ ...base, status: 'PENDING' });
+        await sheets.addCupSubmission({ ...base, status: 'CONFIRMED' });
+        await sheets.addCupSubmission({ ...base, status: 'REJECTED' });
+
+        expect(sent.map((batch) => batch[0]?.[0])).toEqual(['', 'Y', 'N']);
     });
 });
 

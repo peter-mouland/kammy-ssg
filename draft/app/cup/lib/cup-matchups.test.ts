@@ -1,7 +1,13 @@
 /* Location: app/cup/lib/cup-matchups.test.ts */
 
 import { describe, expect, it } from 'vitest';
-import type { CupConfig, CupMatchup, CupRound, ProcessedCupSheetData } from '../types/cup-types';
+import type {
+    CupConfig,
+    CupMatchup,
+    CupRound,
+    CupSubmissionStatus,
+    ProcessedCupSheetData,
+} from '../types/cup-types';
 import { buildStageMatchups } from './cup-matchups';
 import type { PlayerPointsRow } from './cup-scoring';
 
@@ -19,7 +25,12 @@ const POINTS: PlayerPointsRow[] = [
     { playerCode: 2, 'gw-24': 3, 'gw-25': 6 },
 ];
 
-function sub(manager: string, gameweek: number, players: number[], status = 'Y'): ProcessedCupSheetData {
+function sub(
+    manager: string,
+    gameweek: number,
+    players: number[],
+    status: CupSubmissionStatus = 'CONFIRMED',
+): ProcessedCupSheetData {
     return {
         status,
         timestamp: new Date('2026-01-01'),
@@ -71,9 +82,7 @@ describe('buildStageMatchups', () => {
     });
 
     it('reveals a pending (unconfirmed) submission once the deadline has passed', () => {
-        // There is no admin approval flow, so a normal submission sits at status
-        // '' — it still has to reveal after the deadline (only 'N' stays hidden).
-        const submissions = [sub('a', 24, [1], ''), sub('a', 25, [1, 2], '')];
+        const submissions = [sub('a', 24, [1], 'PENDING'), sub('a', 25, [1, 2], 'PENDING')];
         const [pending] = buildStageMatchups({
             ...base,
             submissions,
@@ -83,16 +92,23 @@ describe('buildStageMatchups', () => {
         expect(pending?.home.aggregate).toBe(15);
     });
 
-    it('scores the latest submission when a manager resubmits', () => {
-        // Resubmits append a new row; the latest one counts, the earlier one
-        // stays as history.
-        const submissions = [sub('a', 25, [1]), sub('a', 25, [2])];
+    it('scores the latest counting submission, falling back past a REJECTED row (#203)', () => {
+        const submissions = [sub('a', 25, [1]), sub('a', 25, [2]), sub('a', 25, [1, 2], 'REJECTED')];
         const [tie] = buildStageMatchups({
             ...base,
             submissions,
             deadlinePassedFor: () => true,
         });
-        expect(tie?.home.points).toBe(6); // player 2's gw25, not player 1's 4
+        expect(tie?.home.points).toBe(6); // player 2's gw25 stands; rejected [1, 2] ignored
+    });
+
+    it('hides points when only a REJECTED row exists (#203)', () => {
+        const [tie] = buildStageMatchups({
+            ...base,
+            submissions: [sub('a', 25, [1, 2], 'REJECTED')],
+            deadlinePassedFor: () => true,
+        });
+        expect(tie?.home.points).toBeNull();
     });
 
     it('hides points until the leg is revealed', () => {

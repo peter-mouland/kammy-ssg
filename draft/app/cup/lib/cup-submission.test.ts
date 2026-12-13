@@ -1,8 +1,14 @@
 /* Location: app/cup/lib/cup-submission.test.ts */
 
 import { describe, expect, it } from 'vitest';
-import type { CupConfig, CupRound, ProcessedCupSheetData } from '../types/cup-types';
-import { findGroupUsedPlayers, findLatestSubmission, findUsedPlayers, validateCupSubmission } from './cup-submission';
+import type { CupConfig, CupRound, CupSubmissionStatus, ProcessedCupSheetData } from '../types/cup-types';
+import {
+    findCountingSubmission,
+    findGroupUsedPlayers,
+    findUsedPlayers,
+    latestCountingSubmissions,
+    validateCupSubmission,
+} from './cup-submission';
 
 const SQUAD = [10, 11, 12, 13, 14, 15];
 
@@ -42,9 +48,14 @@ describe('validateCupSubmission', () => {
     });
 });
 
-describe('findLatestSubmission', () => {
-    const row = (manager: string, gameweek: number, players: number[]): ProcessedCupSheetData => ({
-        status: '',
+describe('findCountingSubmission and latestCountingSubmissions', () => {
+    const row = (
+        manager: string,
+        gameweek: number,
+        players: number[],
+        status: CupSubmissionStatus = 'PENDING',
+    ): ProcessedCupSheetData => ({
+        status,
         timestamp: new Date('2026-08-12T10:00:00Z'),
         manager,
         division: 'premierLeague',
@@ -56,13 +67,36 @@ describe('findLatestSubmission', () => {
         adminReason: '',
     });
 
-    it('returns the last matching row, keeping earlier rows as history', () => {
+    it('returns the last matching counting row, keeping earlier rows as history', () => {
         const submissions = [row('ann', 3, [10]), row('ann', 3, [11]), row('bob', 3, [12])];
-        expect(findLatestSubmission(submissions, 'ann', 3)?.players).toEqual([11]);
+        expect(findCountingSubmission(submissions, 'ann', 3)?.players).toEqual([11]);
     });
 
     it('returns undefined when nothing matches', () => {
-        expect(findLatestSubmission([row('ann', 3, [10])], 'ann', 4)).toBeUndefined();
+        expect(findCountingSubmission([row('ann', 3, [10])], 'ann', 4)).toBeUndefined();
+    });
+
+    it('skips REJECTED rows so an earlier valid row stands (#203)', () => {
+        const submissions = [row('ann', 3, [10], 'CONFIRMED'), row('ann', 3, [99], 'REJECTED')];
+        expect(findCountingSubmission(submissions, 'ann', 3)?.players).toEqual([10]);
+    });
+
+    it('returns undefined when a manager only has REJECTED rows (#203)', () => {
+        expect(findCountingSubmission([row('ann', 3, [99], 'REJECTED')], 'ann', 3)).toBeUndefined();
+    });
+
+    it('deduplicates to the latest counting row per manager+gameweek while skipping REJECTED rows (#203)', () => {
+        const submissions = [
+            row('ann', 3, [10], 'CONFIRMED'),
+            row('ann', 3, [11], 'PENDING'),
+            row('ann', 3, [99], 'REJECTED'),
+            row('bob', 3, [20], 'REJECTED'),
+            row('ann', 4, [12], 'CONFIRMED'),
+        ];
+        expect(latestCountingSubmissions(submissions).map((r) => [r.manager, r.gameweek, r.players])).toEqual([
+            ['ann', 3, [11]],
+            ['ann', 4, [12]],
+        ]);
     });
 });
 
@@ -75,8 +109,13 @@ describe('findGroupUsedPlayers', () => {
         sf: [30, 32],
         final: 33,
     };
-    const leagueRow = (manager: string, gameweek: number, players: number[]): ProcessedCupSheetData => ({
-        status: 'Y',
+    const leagueRow = (
+        manager: string,
+        gameweek: number,
+        players: number[],
+        status: CupSubmissionStatus = 'CONFIRMED',
+    ): ProcessedCupSheetData => ({
+        status,
         timestamp: new Date('2026-08-12T10:00:00Z'),
         manager,
         division: 'premierLeague',
@@ -102,8 +141,13 @@ describe('findGroupUsedPlayers', () => {
         expect(findGroupUsedPlayers(submissions, 'ann', CONFIG, 22)).toEqual([]);
     });
 
-    it('uses the latest row when a gameweek was resubmitted', () => {
-        const submissions = [leagueRow('ann', 21, [10]), leagueRow('ann', 21, [11])];
+    it('uses the latest counting row and ignores REJECTED rows (#203)', () => {
+        const submissions = [
+            leagueRow('ann', 21, [10]),
+            leagueRow('ann', 21, [11]),
+            leagueRow('ann', 21, [99], 'REJECTED'),
+            leagueRow('ann', 23, [88], 'REJECTED'),
+        ];
         expect(findGroupUsedPlayers(submissions, 'ann', CONFIG, 22)).toEqual([11]);
     });
 });
@@ -117,8 +161,13 @@ describe('findUsedPlayers', () => {
         sf: [30, 32],
         final: 33,
     };
-    const row = (manager: string, gameweek: number, players: number[]): ProcessedCupSheetData => ({
-        status: 'Y',
+    const row = (
+        manager: string,
+        gameweek: number,
+        players: number[],
+        status: CupSubmissionStatus = 'CONFIRMED',
+    ): ProcessedCupSheetData => ({
+        status,
         timestamp: new Date('2026-08-12T10:00:00Z'),
         manager,
         division: 'premierLeague',
@@ -138,21 +187,36 @@ describe('findUsedPlayers', () => {
         ...overrides,
     });
 
-    it('returns the other leg’s team in a two-legged round', () => {
-        expect(findUsedPlayers([row('ann', 24, [10, 11])], 'ann', CONFIG, round({}))).toEqual([10, 11]);
+    it('returns the other leg’s counting team in a two-legged round, skipping REJECTED rows (#203)', () => {
+        const submissions = [row('ann', 24, [10, 11], 'CONFIRMED'), row('ann', 24, [99, 98], 'REJECTED')];
+        expect(findUsedPlayers(submissions, 'ann', CONFIG, round({}))).toEqual([10, 11]);
+    });
+
+    it('returns empty for a two-legged round when the other leg only has a REJECTED row (#203)', () => {
+        expect(findUsedPlayers([row('ann', 24, [99], 'REJECTED')], 'ann', CONFIG, round({}))).toEqual([]);
     });
 
     it('returns every other league gameweek’s team in a league round', () => {
         const submissions = [row('ann', 21, [10]), row('ann', 22, [11])];
         expect(
-            findUsedPlayers(submissions, 'ann', CONFIG, round({ stage: 'league', leg: 1, gameweek: 22, twoLegged: false })),
+            findUsedPlayers(
+                submissions,
+                'ann',
+                CONFIG,
+                round({ stage: 'league', leg: 1, gameweek: 22, twoLegged: false }),
+            ),
         ).toEqual([10]);
     });
 
     it('returns nothing for a play-off round', () => {
         const submissions = [row('ann', 24, [10]), row('ann', 21, [11])];
         expect(
-            findUsedPlayers(submissions, 'ann', CONFIG, round({ stage: 'playoff', leg: 1, gameweek: 26, twoLegged: false })),
+            findUsedPlayers(
+                submissions,
+                'ann',
+                CONFIG,
+                round({ stage: 'playoff', leg: 1, gameweek: 26, twoLegged: false }),
+            ),
         ).toEqual([]);
     });
 });

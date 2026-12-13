@@ -38,9 +38,14 @@ const CONFIG: CupConfig = {
 
 const R16_LEG2: CupRound = { stage: 'r16', leg: 2, gameweek: 4, playersRequired: 4, twoLegged: true };
 
-function submission(manager: string, gameweek: number, players: number[]): ProcessedCupSheetData {
+function submission(
+    manager: string,
+    gameweek: number,
+    players: number[],
+    status: ProcessedCupSheetData['status'] = 'CONFIRMED',
+): ProcessedCupSheetData {
     return {
-        status: 'Y',
+        status,
         timestamp: new Date('2026-08-12T10:00:00Z'),
         manager,
         division: 'premierLeague' as DivisionId,
@@ -76,6 +81,7 @@ describe('planAutopicks', () => {
         expect(outcome.skipped).toEqual([]);
         expect(outcome.rows).toHaveLength(1);
         expect(outcome.rows[0]).toMatchObject({
+            status: 'PENDING',
             manager: 'ann',
             gameweek: 4,
             stage: 'r16',
@@ -97,6 +103,21 @@ describe('planAutopicks', () => {
         expect(outcome.skipped).toEqual([{ manager: 'ann', reason: 'already submitted' }]);
     });
 
+    it('autopicks when a manager only has a REJECTED row, and skips when an earlier valid row stands (#203)', () => {
+        const outcome = planAutopicks({
+            ...base,
+            candidates: [candidate('ann', makeStandardRoster()), candidate('bob', makeMgr2Roster())],
+            submissions: [
+                submission('ann', 4, [101], 'CONFIRMED'),
+                submission('ann', 4, [102], 'REJECTED'),
+                submission('bob', 4, [201], 'REJECTED'),
+            ],
+        });
+
+        expect(outcome.autopicked).toEqual(['bob']);
+        expect(outcome.skipped).toEqual([{ manager: 'ann', reason: 'already submitted' }]);
+    });
+
     it('excludes the other leg’s players from the pick', () => {
         const outcome = planAutopicks({
             ...base,
@@ -105,6 +126,16 @@ describe('planAutopicks', () => {
         });
 
         expect(outcome.rows[0]?.players).toEqual([104, 105, 101, 106]);
+    });
+
+    it('does not ban players from a REJECTED other-leg row (#203)', () => {
+        const outcome = planAutopicks({
+            ...base,
+            candidates: [candidate('ann', makeStandardRoster())],
+            submissions: [submission('ann', 3, [110, 111, 102, 103], 'REJECTED')],
+        });
+
+        expect(outcome.rows[0]?.players).toEqual([110, 111, 102, 103]);
     });
 
     it('excludes earlier group picks from a league-stage autopick (rule 4.10)', () => {

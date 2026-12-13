@@ -197,4 +197,51 @@ describe('generateAutopicksAction', () => {
         expect(result.success).toBe(true);
         expect(result.message).toContain('Autopicked 1: ann');
     });
+
+    it('autopicks a manager whose only row for the round was REJECTED (#203)', async () => {
+        store.append('Cup', [
+            ['N', '2020-01-01T12:00:00Z', 'ann', 'premierLeague', '3', 'r16', '1', '101', 'FALSE', ''],
+        ]);
+        await dataCache.get(CACHE_KEYS.FPL.EVENTS, async () => [
+            {
+                fplEvent: { id: 3, deadline_time: '2020-01-02T00:00:00Z', finished: true },
+                start: new Date('2020-01-01T00:00:00Z'),
+                end: new Date('2020-01-02T00:00:00Z'),
+            },
+        ]);
+        const slot = (playerCode: number, playerName: string, playerPosition: string) => ({
+            player: { playerCode, playerName, playerPosition },
+        });
+        await createDivisionTeamsDocument({
+            divisionId: 'premierLeague',
+            gameweek: 2,
+            lastUpdated: '2026-01-01T00:00:00.000Z',
+            teams: {
+                ann: {
+                    roster: {
+                        gk_0: slot(101, 'Alpha', 'gk'),
+                        cb_0: slot(102, 'Bravo', 'cb'),
+                        fb_0: slot(103, 'Charlie', 'fb'),
+                        mid_0: slot(104, 'Delta', 'mid'),
+                    },
+                },
+            } as unknown as RosterByManagerId,
+            metadata: {
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+                pointsLastUpdated: null,
+                pointsLastGameweek: null,
+            },
+        } as DivisionTeamsDocument);
+
+        const result = await generateAutopicksAction({ gameweek: 3 });
+
+        expect(result.success).toBe(true);
+        expect(result.message).toContain('Autopicked 1: ann');
+        const rows = store.values('Cup');
+        expect(rows).toHaveLength(3); // header + rejected row + new autopick row
+        expect(rows[2]?.[0]).toBe('');
+        expect(rows[2]?.[2]).toBe('ann');
+        expect(rows[2]?.[7]).toBe('101,102,103,104');
+    });
 });

@@ -6,20 +6,23 @@ import { getOtherLegGameweek } from './cup-config';
 import { findReusedPlayers } from './cup-rules';
 
 /**
- * The latest submission that counts for scoring and resolution.
+ * The latest submission that counts for a manager+gameweek — the single source
+ * of truth shared by resolve, standings, autopick, the reuse ban, overview,
+ * bracket scores and the submit page.
  *
- * A rejected ('N') row is a manual correction, not a team, so it is skipped:
- * an earlier valid row still stands, and a tie with nothing valid left reads
- * as missing (autopick first) rather than scoring the rejected team.
+ * Resubmits append a new row rather than overwriting, so the last valid match
+ * wins and earlier rows stay on record as history. A `REJECTED` ('N') row is a
+ * manual correction, not a team, so it is skipped: an earlier valid row still
+ * stands, and a manager with only rejected rows reads as having no submission.
  */
-export function findLatestScorableSubmission(
+export function findCountingSubmission(
     submissions: ProcessedCupSheetData[],
     manager: ManagerId,
     gameweek: number,
 ): ProcessedCupSheetData | undefined {
     for (let i = submissions.length - 1; i >= 0; i--) {
         const submission = submissions[i];
-        if (submission?.manager === manager && submission.gameweek === gameweek && submission.status !== 'N') {
+        if (submission?.manager === manager && submission.gameweek === gameweek && submission.status !== 'REJECTED') {
             return submission;
         }
     }
@@ -32,24 +35,22 @@ export interface CupSubmissionValidation {
 }
 
 /**
- * The latest submission for a manager+gameweek. Resubmits append a new row
- * rather than overwriting, so the last match wins and earlier rows stay on
- * record as history.
+ * Deduplicate submissions to the latest counting (non-`REJECTED`) row per
+ * manager+gameweek. Resubmits append rows, so later counting rows supersede
+ * earlier ones while `REJECTED` ('N') rows are skipped so earlier valid rows
+ * still stand.
  */
-export function findLatestSubmission(
-    submissions: ProcessedCupSheetData[],
-    manager: ManagerId,
-    gameweek: number,
-): ProcessedCupSheetData | undefined {
-    for (let i = submissions.length - 1; i >= 0; i--) {
-        const submission = submissions[i];
-        if (submission?.manager === manager && submission.gameweek === gameweek) return submission;
+export function latestCountingSubmissions(submissions: ProcessedCupSheetData[]): ProcessedCupSheetData[] {
+    const latestByKey = new Map<string, ProcessedCupSheetData>();
+    for (const submission of submissions) {
+        if (submission.status === 'REJECTED') continue;
+        latestByKey.set(`${submission.manager}:${submission.gameweek}`, submission);
     }
-    return undefined;
+    return [...latestByKey.values()];
 }
 
 /**
- * Players a manager cannot reuse in a league-stage gameweek: the latest picks
+ * Players a manager cannot reuse in a league-stage gameweek: the counting picks
  * from every other league gameweek (rule 4.10, once across the group games).
  * Both directions — submitting gameweeks out of order cannot dodge the ban.
  */
@@ -62,7 +63,7 @@ export function findGroupUsedPlayers(
     const used = new Set<number>();
     for (const other of cupConfig.league) {
         if (other === gameweek) continue;
-        for (const code of findLatestSubmission(submissions, manager, other)?.players ?? []) {
+        for (const code of findCountingSubmission(submissions, manager, other)?.players ?? []) {
             used.add(code);
         }
     }
@@ -85,7 +86,7 @@ export function findUsedPlayers(
 ): number[] {
     const otherGameweek = getOtherLegGameweek(cupConfig, round);
     if (otherGameweek !== null) {
-        return findLatestSubmission(submissions, manager, otherGameweek)?.players ?? [];
+        return findCountingSubmission(submissions, manager, otherGameweek)?.players ?? [];
     }
     if (round.stage === 'league') {
         return findGroupUsedPlayers(submissions, manager, cupConfig, round.gameweek);

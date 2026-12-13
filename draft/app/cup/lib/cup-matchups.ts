@@ -4,7 +4,7 @@ import type { ManagerId } from '../../_shared/types/league-types';
 import type { CupConfig, CupMatchup, CupRound, ProcessedCupSheetData } from '../types/cup-types';
 import { getGameweekForStage } from './cup-config';
 import { buildGameweekPointsMap, type PlayerPointsRow, scoreSubmission } from './cup-scoring';
-import { findLatestSubmission } from './cup-submission';
+import { findCountingSubmission } from './cup-submission';
 
 export interface CupMatchupSide {
     manager: ManagerId | null;
@@ -26,7 +26,7 @@ export interface CupMatchupView {
  * Build the head-to-head matchups for a knockout stage: pair each tie's two
  * managers with their points for the viewed leg and, for two-legged rounds,
  * their aggregate across both legs. A side's score is only shown once that
- * leg's deadline has passed AND the manager's subs are confirmed — same reveal
+ * leg's deadline has passed and a counting submission exists — same reveal
  * rule as the overview.
  */
 export function buildStageMatchups(input: {
@@ -52,13 +52,9 @@ export function buildStageMatchups(input: {
     );
 
     const pointsFor = (manager: ManagerId | null, gameweek: number | null): number | null => {
-        if (!manager || gameweek === null) return null;
-        const submission = findLatestSubmission(submissions, manager, gameweek);
+        if (!manager || gameweek === null || !deadlinePassedFor(gameweek)) return null;
+        const submission = findCountingSubmission(submissions, manager, gameweek);
         if (!submission) return null;
-        // No admin approval flow exists: anything but an explicit rejection
-        // reveals after the deadline (see isConfirmed in server/cup.server.ts).
-        const revealed = deadlinePassedFor(gameweek) && submission.status !== 'N';
-        if (!revealed) return null;
         return scoreSubmission(submission.players, pointsMaps.get(gameweek) ?? new Map());
     };
 

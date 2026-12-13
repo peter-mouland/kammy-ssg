@@ -4,7 +4,7 @@ import type { DivisionId, ManagerId } from '../../_shared/types/league-types';
 import type { TeamRoster } from '../../_shared/types/squad-types';
 import type { CupConfig, CupRound, ProcessedCupSheetData } from '../types/cup-types';
 import { type CupSquadPlayer, getCupSquad } from './cup-squad';
-import { findLatestSubmission, findUsedPlayers } from './cup-submission';
+import { findCountingSubmission, findUsedPlayers } from './cup-submission';
 
 /**
  * Auto-select a manager's cup team when they miss a deadline: take the required
@@ -65,7 +65,7 @@ export function planAutopicks(input: {
     const outcome: AutopickOutcome = { rows: [], autopicked: [], skipped: [] };
 
     for (const candidate of candidates) {
-        if (findLatestSubmission(submissions, candidate.manager, gameweek)) {
+        if (findCountingSubmission(submissions, candidate.manager, gameweek)) {
             outcome.skipped.push({ manager: candidate.manager, reason: 'already submitted' });
             continue;
         }
@@ -80,7 +80,7 @@ export function planAutopicks(input: {
             continue;
         }
         outcome.rows.push({
-            status: '',
+            status: 'PENDING',
             timestamp: now,
             manager: candidate.manager,
             division: candidate.division,
