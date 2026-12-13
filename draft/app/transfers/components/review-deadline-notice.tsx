@@ -5,8 +5,8 @@ import { now } from '../../_shared/lib/clock';
 import {
     describeReviewDeadline,
     formatRemaining,
-    msUntilNextChange,
     type GameweekDeadline,
+    msUntilNextChange,
 } from '../lib/review-deadline';
 import styles from './review-deadline-notice.module.css';
 
@@ -54,9 +54,7 @@ export function ReviewDeadlineNotice({
                     Deadline for GW{deadline.gameweek}: <strong>{deadline.deadlineLabel}</strong>
                 </span>
                 <span className={styles.line}>
-                    {isDrawRequest
-                        ? "Requests submitted after the deadline go into next week's draw."
-                        : "Changes submitted after the deadline will count in the following week's transfer window."}
+                    Changes submitted after the deadline will count in the following week's transfer window.
                 </span>
             </div>
         );

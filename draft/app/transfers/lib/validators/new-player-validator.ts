@@ -19,7 +19,8 @@ const OUTRIGHT_TYPES: TransferType[] = ['TRANSFER', 'TRADE'];
 /**
  * Rules 3.7–3.9: a player new to the game goes to a draw, entered with the New Player
  * Request type, once per manager. Any other player is picked up with a normal transfer.
- * A warning, like every rule for now: it never blocks a submission.
+ * Severity 'blocking' means "breaks a rule": the manager sees it in red and admin is
+ * recommended to reject. Like every rule for now, it never stops the manager submitting.
  */
 export function newPlayerType({ transfer, allGameweekTransfers }: TransferRuleContext): RuleValidationResult {
     const isNew = isNewPlayer(transfer.playerIn);
