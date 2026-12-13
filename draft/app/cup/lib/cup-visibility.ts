@@ -2,10 +2,10 @@
 
 /**
  * Public visibility of a manager's cup team for a round.
- * - not_submitted: no team on record
- * - submitted_hidden: submitted, but not yet revealable (deadline not passed, or
- *   the manager's subs are not confirmed yet — either keeps the team hidden)
- * - revealed: deadline passed AND subs confirmed, so the team + points are shown
+ * - not_submitted: no counting team on record (rejected rows do not count)
+ * - submitted_hidden: counting team on record, but hidden until the deadline passes
+ *   (or while `subsConfirmed` is false, if a caller gates on confirmation)
+ * - revealed: deadline passed (and `subsConfirmed` is true), so the team + points are shown
  */
 export type CupTeamVisibility = 'not_submitted' | 'submitted_hidden' | 'revealed';
 

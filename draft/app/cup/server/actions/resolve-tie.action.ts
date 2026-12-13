@@ -7,7 +7,7 @@ import { getGameweekForStage } from '../../lib/cup-config';
 import { isDeadlinePassed } from '../../lib/cup-deadlines';
 import { isKnockoutStage, KNOCKOUT_STAGES } from '../../lib/cup-rules';
 import { buildGameweekPointsMap, hasGameweekPoints, scoreSubmission } from '../../lib/cup-scoring';
-import { findLatestScorableSubmission } from '../../lib/cup-submission';
+import { findCountingSubmission } from '../../lib/cup-submission';
 import { decideTiebreak, resolveTie } from '../../lib/knockout';
 import type { CupMatchup, CupStageId } from '../../types/cup-types';
 import { readCupBracket, readCupConfig, readCupSubmissions, writeCupBracket } from '../cup-sheets';
@@ -28,8 +28,8 @@ export interface ResolveTieResult {
  *
  * Ties with a leg still open, unprocessed points, or a side missing are refused
  * rather than scored at zero — process points and run autopicks first, then
- * resolve. Resolution recomputes from the latest submissions, so re-running
- * after a correction is safe.
+ * resolve. Resolution recomputes from the latest counting submissions, so
+ * re-running after a correction is safe.
  */
 export async function resolveTieAction(input: { stage: string; tie: number }): Promise<ResolveTieResult> {
     const { stage, tie } = input;
@@ -113,12 +113,12 @@ export async function resolveTieAction(input: { stage: string; tie: number }): P
         pointsByLeg.set(gameweek, buildGameweekPointsMap(pointsRows, gameweek));
     }
 
-    // Latest submission per side per leg, in rank order (rule 4.7).
+    // Latest counting submission per side per leg, in rank order (rule 4.7).
     const teams = new Map<ManagerId, number[][]>();
     for (const manager of [home, away]) {
         const picked: number[][] = [];
         for (const gameweek of legs) {
-            const submission = findLatestScorableSubmission(submissions, manager, gameweek);
+            const submission = findCountingSubmission(submissions, manager, gameweek);
             if (!submission) {
                 return {
                     success: false,
@@ -131,7 +131,7 @@ export async function resolveTieAction(input: { stage: string; tie: number }): P
     }
 
     const score = (manager: ManagerId, gameweek: number): number => {
-        const submission = findLatestScorableSubmission(submissions, manager, gameweek);
+        const submission = findCountingSubmission(submissions, manager, gameweek);
         return scoreSubmission(submission?.players ?? [], pointsByLeg.get(gameweek) ?? new Map());
     };
     const firstLeg = legs[0];

@@ -46,7 +46,7 @@ function submission(
     over: Partial<ProcessedCupSheetData> = {},
 ): ProcessedCupSheetData {
     return {
-        status: 'Y',
+        status: 'CONFIRMED',
         timestamp: new Date('2026-08-12T10:00:00Z'),
         manager,
         division: 'premierLeague',
@@ -100,7 +100,7 @@ describe('getCupStandings', () => {
             cupConfig: CONFIG,
             submissions: [
                 submission('ann', [1, 4]), // valid: 5 pts
-                submission('ann', [9, 9], { status: 'N' }), // rejected: 200 pts must not count
+                submission('ann', [9, 9], { status: 'REJECTED' }), // rejected: 200 pts must not count
                 submission('bob', [2, 3]), // 5 pts, first-entered 3
             ],
             pointsRows: POINTS,
@@ -158,6 +158,29 @@ describe('getCupSubmitData squad picker', () => {
         expect(pageData.squad.map((player) => player.code)).toEqual([1, 2]);
         expect(pageData.squadGameweek).toBe(21);
     });
+
+    it('ignores a trailing REJECTED row when loading existingPlayers and falls back to earlier valid picks (#203)', async () => {
+        const gameweekData = {
+            fplEvent: { id: 21, deadline_time: '2099-01-01T11:00:00Z', finished: false },
+            start: new Date('2020-01-01T00:00:00Z'),
+            end: new Date('2099-01-01T11:00:00Z'),
+        } as unknown as GameWeekData;
+
+        const pageData = await getCupSubmitData({
+            userTeams: USER_TEAMS,
+            selectedUser: USER_TEAMS[0],
+            gameweekData,
+            cupConfig: { ...CONFIG, league: [21] },
+            submissions: [
+                submission('ann', [1, 2], { gameweek: 21, status: 'CONFIRMED' }),
+                submission('ann', [3, 4], { gameweek: 21, status: 'REJECTED' }),
+            ],
+            fixtures: [],
+            now: new Date('2026-06-01T00:00:00Z'),
+        });
+
+        expect(pageData.existingPlayers).toEqual([1, 2]);
+    });
 });
 
 describe('getCupPageData league tables', () => {
@@ -194,5 +217,29 @@ describe('getCupPageData league tables', () => {
         });
 
         expect(pageData.leagueTables).toEqual([]);
+    });
+
+    it('treats REJECTED-only managers as not_submitted and falls back to earlier valid rows (#203)', () => {
+        const pageData = getCupPageData({
+            userTeams: USER_TEAMS,
+            gameweekData,
+            cupConfig: { ...CONFIG, league: [21] },
+            submissions: [
+                submission('ann', [1], { status: 'CONFIRMED' }),
+                submission('ann', [9], { status: 'REJECTED' }),
+                submission('bob', [9], { status: 'REJECTED' }),
+            ],
+            pointsRows: POINTS,
+            now: new Date('2020-06-01T00:00:00Z'),
+        });
+
+        expect(pageData.rows.find((row) => row.manager === 'ann')).toMatchObject({
+            visibility: 'revealed',
+            points: 5,
+        });
+        expect(pageData.rows.find((row) => row.manager === 'bob')).toMatchObject({
+            visibility: 'not_submitted',
+            points: null,
+        });
     });
 });

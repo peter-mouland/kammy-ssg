@@ -85,9 +85,7 @@ export async function handleCupSubmission(input: {
     }
 
     const submission: ProcessedCupSheetData = {
-        // No approval flow: '' reveals after the deadline like a confirmed
-        // team, and only an explicit 'N' stays hidden.
-        status: '',
+        status: 'PENDING',
         timestamp: new Date(),
         manager,
         division,

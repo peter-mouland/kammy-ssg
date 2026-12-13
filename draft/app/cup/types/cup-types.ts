@@ -53,9 +53,11 @@ export interface CupRound {
 }
 
 /**
- * Confirmation state of a submission. A team is only revealed publicly once
- * its subs are CONFIRMED (mirrors the transfer approval flow), never while
- * PENDING — even after the deadline has passed.
+ * Sheet status of a cup submission row. There is no manual approval flow:
+ * both `PENDING` (blank cell) and `CONFIRMED` ('Y') count and reveal once
+ * the gameweek deadline passes. Only `REJECTED` ('N') — a manual admin
+ * correction in the sheet — is excluded from scoring, autopick, visibility
+ * and reuse checks.
  */
 export type CupSubmissionStatus = 'PENDING' | 'CONFIRMED' | 'REJECTED';
 
@@ -65,7 +67,7 @@ export type CupSubmissionStatus = 'PENDING' | 'CONFIRMED' | 'REJECTED';
 export type { CupSheetData };
 
 export interface ProcessedCupSheetData {
-    status: string;
+    status: CupSubmissionStatus;
     timestamp: Date;
     manager: ManagerId;
     division: DivisionId;

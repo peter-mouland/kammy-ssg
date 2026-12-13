@@ -13,6 +13,7 @@ import {
 import { type AutopickCandidate, planAutopicks } from '../../lib/autopick';
 import { getRoundForGameweek } from '../../lib/cup-config';
 import { isDeadlinePassed } from '../../lib/cup-deadlines';
+import { findCountingSubmission } from '../../lib/cup-submission';
 import { addCupSubmission, readCupConfig, readCupSubmissions } from '../cup-sheets';
 
 export interface GenerateAutopicksResult {
@@ -23,8 +24,8 @@ export interface GenerateAutopicksResult {
 
 /**
  * Generate autopicks (rule 4.6) for every cup-eligible manager missing a
- * submission in a round. Pure planning lives in `planAutopicks` (unit-tested);
- * this wrapper only does I/O: reads, squad lookups, and appends.
+ * counting submission in a round. Pure planning lives in `planAutopicks`
+ * (unit-tested); this wrapper only does I/O: reads, squad lookups, and appends.
  */
 export async function generateAutopicksAction(input: { gameweek: number }): Promise<GenerateAutopicksResult> {
     const { gameweek } = input;
@@ -55,9 +56,7 @@ export async function generateAutopicksAction(input: { gameweek: number }): Prom
     // documents, so the fallback path costs more reads), the same squad the
     // picker and submit read: without that, they could be neither autopicked
     // nor resolved.
-    const missing = userTeams.filter(
-        (team) => !submissions.some((s) => s.manager === team.userId && s.gameweek === gameweek),
-    );
+    const missing = userTeams.filter((team) => !findCountingSubmission(submissions, team.userId, gameweek));
     const rosterByManager = new Map<string, AutopickCandidate['roster']>();
     for (const divisionId of [...new Set(missing.map((team) => team.divisionId))]) {
         const latestScored = await getLatestScoredGameweek(divisionId, gameweek);

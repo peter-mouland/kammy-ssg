@@ -11,7 +11,7 @@ import { buildLeagueTables } from '../lib/cup-leagues';
 import { buildGameweekPointsMap, type PlayerPointsRow, scoreSubmission } from '../lib/cup-scoring';
 import { getCupSquad } from '../lib/cup-squad';
 import { computeLeagueStandings, getQualifiers, type ScoredSubmission } from '../lib/cup-standings';
-import { findLatestSubmission, findUsedPlayers } from '../lib/cup-submission';
+import { findCountingSubmission, findUsedPlayers, latestCountingSubmissions } from '../lib/cup-submission';
 import { getTeamVisibility } from '../lib/cup-visibility';
 import type {
     CupGameweekOption,
@@ -23,26 +23,8 @@ import type {
 import type { CupConfig, CupRound, ProcessedCupSheetData } from '../types/cup-types';
 
 /**
- * Whether a submission counts as confirmed for reveal purposes. There is no
- * admin approval flow, so a normal submission sits at Status '' — it reveals
- * after the deadline like a confirmed one. Only an explicit rejection ('N')
- * stays hidden.
- */
-function isConfirmed(submission: ProcessedCupSheetData | undefined): boolean {
-    return !!submission && submission.status !== 'N';
-}
-
-function findSubmission(
-    submissions: ProcessedCupSheetData[],
-    manager: string,
-    gameweek: number,
-): ProcessedCupSheetData | undefined {
-    return findLatestSubmission(submissions, manager, gameweek);
-}
-
-/**
  * Build the cross-division cup overview for the current gameweek's round: every
- * manager with their team's visibility (hidden until deadline + subs confirmed).
+ * manager with their team's visibility (hidden until deadline).
  */
 export function getCupPageData(input: {
     userTeams: UserTeamsSheetData[];
@@ -60,11 +42,11 @@ export function getCupPageData(input: {
     const currentPoints = buildGameweekPointsMap(pointsRows, gameweek);
 
     const rows: CupOverviewRow[] = userTeams.map((team) => {
-        const submission = findSubmission(submissions, team.userId, gameweek);
+        const submission = findCountingSubmission(submissions, team.userId, gameweek);
         const visibility = getTeamVisibility({
             hasSubmission: !!submission,
             deadlinePassed,
-            subsConfirmed: isConfirmed(submission),
+            subsConfirmed: !!submission,
         });
         const revealed = visibility === 'revealed' && submission;
         return {
@@ -151,17 +133,10 @@ export function getCupStandings(input: {
         cupConfig.league.map((gameweek) => [gameweek, buildGameweekPointsMap(pointsRows, gameweek)]),
     );
 
-    // Resubmits append rows: only the latest per manager+gameweek counts, so a
-    // corrected team neither double-scores nor double-counts autopicks.
-    // Rejected ('N') rows are manual corrections, not teams: skipping them here
-    // leaves an earlier valid row standing, and an all-rejected gameweek reads
-    // as no submission in the table and the season autopick tally alike.
-    const latestByKey = new Map<string, ProcessedCupSheetData>();
-    for (const submission of submissions) {
-        if (submission.status === 'N') continue;
-        latestByKey.set(`${submission.manager}:${submission.gameweek}`, submission);
-    }
-    const latest = [...latestByKey.values()];
+    // Resubmits append rows: only the latest counting row per manager+gameweek
+    // counts, so a corrected team neither double-scores nor double-counts
+    // autopicks. REJECTED rows are skipped so an earlier valid row stands.
+    const latest = latestCountingSubmissions(submissions);
 
     const scored: ScoredSubmission[] = latest
         .filter((submission) => cupConfig.league.includes(submission.gameweek))
@@ -206,8 +181,8 @@ export function getCupStandings(input: {
 
 /**
  * Build the submission context for the selected manager: their squad to pick
- * from, any existing submission, and the players they already used in the other
- * leg of this round (which they cannot reuse).
+ * from, any existing counting submission, and the players they already used in
+ * this stage (which they cannot reuse).
  */
 export async function getCupSubmitData(input: {
     userTeams: UserTeamsSheetData[];
@@ -268,7 +243,7 @@ export async function getCupSubmitData(input: {
     const team = await getLatestTeamsForGameweek(selectedUser.divisionId, selectedUser.userId, gameweek);
     const squad = team ? getCupSquad(team.roster) : [];
 
-    const existing = findSubmission(submissions, selectedUser.userId, gameweek);
+    const existing = findCountingSubmission(submissions, selectedUser.userId, gameweek);
 
     // The reuse ban covers both directions of a two-legged round and every
     // other league gameweek (rule 4.10), so used players stay disabled in the
