@@ -13,6 +13,8 @@ import { CupPage } from './cup.page';
 import { isDeadlinePassed } from './lib/cup-deadlines';
 import { buildCupFixtures } from './lib/cup-fixtures';
 import { buildStageMatchups } from './lib/cup-matchups';
+import { buildPlayerNameMap } from './lib/cup-scoring';
+import { playoffRoundsFromBracket } from './lib/knockout';
 import { getCupPageData } from './server/cup.server';
 import { readCupBracket, readCupConfig, readCupSubmissions } from './server/cup-sheets';
 import type { CupPageData } from './types/cup-page-types';
@@ -84,9 +86,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
         ]);
 
         // Which gameweek to view: an explicit ?gameweek wins; otherwise the current
-        // gameweek if it's a cup gameweek, else the first configured cup gameweek.
+        // gameweek if it's a cup or play-off gameweek, else the first configured cup gameweek.
         const { resolveCupRounds } = await import('./lib/cup-config');
-        const cupGameweeks = resolveCupRounds(cupConfig).map((round) => round.gameweek);
+        const playoffRounds = playoffRoundsFromBracket(bracket);
+        const cupGameweeks = [
+            ...resolveCupRounds(cupConfig).map((round) => round.gameweek),
+            ...playoffRounds.map((round) => round.gameweek),
+        ];
         const requested = Number.parseInt(new URL(request.url).searchParams.get('gameweek') ?? '', 10);
         const currentId = selectionGameweek.fplEvent.id;
         const selectedGameweek = Number.isNaN(requested)
@@ -96,10 +102,19 @@ export async function loader({ request }: LoaderFunctionArgs) {
             : requested;
         const gameweekData = events.find((event) => event.fplEvent.id === selectedGameweek) ?? selectionGameweek;
 
-        const pageData = getCupPageData({ userTeams, gameweekData, cupConfig, submissions, pointsRows });
+        const playerNameByCode = buildPlayerNameMap(pointsRows);
+        const pageData = getCupPageData({
+            userTeams,
+            gameweekData,
+            cupConfig,
+            submissions,
+            pointsRows,
+            playerNameByCode,
+            extraRounds: playoffRounds,
+        });
         const cupFixtures = buildCupFixtures(fixtures, teams, selectedGameweek);
 
-        // For a knockout stage, pair the drawn bracket into head-to-head matchups with scores.
+        // For a knockout or play-off stage, pair the drawn bracket into head-to-head matchups with scores.
         const eventsById = new Map(events.map((event) => [event.fplEvent.id, event]));
         const userNameById = new Map(userTeams.map((team) => [team.userId, team.userName]));
         const stageMatchups =
@@ -111,6 +126,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
                       submissions,
                       pointsRows,
                       userNameById,
+                      playerNameByCode,
                       deadlinePassedFor: (gameweek) => {
                           const event = eventsById.get(gameweek);
                           return event ? isDeadlinePassed(event) : false;

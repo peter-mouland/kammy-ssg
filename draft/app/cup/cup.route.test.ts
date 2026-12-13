@@ -207,7 +207,49 @@ describe('the cup page loader', () => {
 
         expect(pageData.deadlinePassed).toBe(true);
         expect(ann?.players).toEqual([118748, 223340]);
+        expect(ann?.picks).toEqual([
+            { code: 118748, name: 'Salah', points: 9 },
+            { code: 223340, name: 'Saliba', points: 6 },
+        ]);
         expect(ann?.points).toBe(15);
+    });
+
+    it('includes play-off rounds in the selector and scores play-off matchups once revealed', async () => {
+        dataCache.clear();
+        await dataCache.get(CACHE_KEYS.FPL.EVENTS, async () => [...events(FINISHED), gameweek(11, FINISHED)]);
+        await dataCache.get(CACHE_KEYS.FPL.FIXTURES, async () => []);
+        await dataCache.get(CACHE_KEYS.FPL.TEAMS, async () => [
+            { code: 14, name: 'Liverpool', id: 1, short_name: 'LIV' },
+        ]);
+        server.use(
+            allTabs({
+                CupBracket: [
+                    ['Stage', 'Tie', 'Home', 'Away', 'HomeAggregate', 'AwayAggregate', 'Winner', 'Gameweek'],
+                    ['playoff', '0', 'ann', 'bob', '', '', '', '11'],
+                ],
+                Cup: [
+                    CUP_TAB[0],
+                    ['Y', '2026-08-12T10:00:00Z', 'ann', 'premierLeague', '11', 'playoff', '1', '118748', 'FALSE', ''],
+                    ['Y', '2026-08-12T10:00:00Z', 'bob', 'championship', '11', 'playoff', '1', '223340', 'FALSE', ''],
+                ],
+                'player-gw-points': [
+                    ['playerCode', 'webName', 'position', 'teamName', 'gw-11'],
+                    ['118748', 'Salah', 'mid', 'Liverpool', '12'],
+                    ['223340', 'Saliba', 'cb', 'Arsenal', '5'],
+                ],
+            }),
+        );
+
+        const pageData = await load('?gameweek=11');
+
+        expect(pageData.gameweekOptions.some((opt) => opt.gameweek === 11 && opt.label.includes('Play-off'))).toBe(
+            true,
+        );
+        expect(pageData.round?.stage).toBe('playoff');
+        expect(pageData.stageMatchups).toHaveLength(1);
+        expect(pageData.stageMatchups[0]?.home.points).toBe(12);
+        expect(pageData.stageMatchups[0]?.home.picks).toEqual([{ code: 118748, name: 'Salah', points: 12 }]);
+        expect(pageData.stageMatchups[0]?.away.points).toBe(5);
     });
 
     // There is no admin approval flow: a normal submission sits at status '' and

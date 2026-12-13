@@ -59,6 +59,12 @@ const navigationItems: AdminNavItem[] = [
         icon: <Icons.CalendarIcon />,
         path: '/admin/setup-new-season',
     },
+    {
+        key: 'cup',
+        label: 'Cup Admin',
+        icon: <Icons.ChartIcon />,
+        path: '/cup/admin',
+    },
 ];
 
 export const AdminLayout: React.FC<AdminDashboardLayoutProps> = ({ children }) => {
@@ -73,6 +79,7 @@ export const AdminLayout: React.FC<AdminDashboardLayoutProps> = ({ children }) =
         if (path.startsWith('/admin/points')) return 'points';
         if (path.startsWith('/admin/settings')) return 'settings';
         if (path.startsWith('/admin/setup-new-season')) return 'setupNewSeason';
+        if (path.startsWith('/cup/admin')) return 'cup';
         return 'overview';
     };
 

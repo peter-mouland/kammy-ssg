@@ -110,6 +110,15 @@ describe('buildLeagueTables', () => {
         expect(dan).toMatchObject({ points: 0, rank: null });
     });
 
+    it('sinks disqualified managers to the bottom of their league even with higher points', () => {
+        const dqStandings: CupStanding[] = [
+            { manager: 'bob', points: 20, autopickCount: 0, disqualified: false, rank: 1 },
+            { manager: 'ann', points: 50, autopickCount: 2, disqualified: true, rank: 2 },
+        ];
+        const tables = buildLeagueTables({ leagues: [['ann', 'bob']], standings: dqStandings, managerInfo });
+        expect(tables[0]?.entries.map((entry) => entry.manager)).toEqual(['bob', 'ann']);
+    });
+
     it('returns no tables when no leagues have been generated', () => {
         expect(buildLeagueTables({ leagues: [], standings, managerInfo })).toEqual([]);
     });

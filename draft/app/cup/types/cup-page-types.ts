@@ -9,6 +9,13 @@ import type { CupStanding } from '../lib/cup-standings';
 import type { CupTeamVisibility } from '../lib/cup-visibility';
 import type { CupConfig, CupMatchup, CupRound } from './cup-types';
 
+/** A single revealed player pick with resolved display name and gameweek points. */
+export interface CupRevealedPick {
+    code: number;
+    name: string;
+    points: number;
+}
+
 /** One manager's row in the cup overview for the current round. */
 export interface CupOverviewRow {
     manager: ManagerId;
@@ -18,6 +25,8 @@ export interface CupOverviewRow {
     visibility: CupTeamVisibility;
     /** Player codes — only populated when the team is revealed. */
     players: number[] | null;
+    /** Resolved player picks in rank order — only populated when revealed. */
+    picks: CupRevealedPick[] | null;
     points: number | null;
 }
 
@@ -50,7 +59,7 @@ export interface CupPageData {
     gameweekOptions: CupGameweekOption[];
     /** Real-world fixtures for the viewed gameweek. */
     fixtures: CupFixture[];
-    /** Head-to-head matchups for the viewed knockout stage (empty for the league stage). */
+    /** Head-to-head matchups for the viewed knockout or play-off stage (empty for the league stage). */
     stageMatchups: CupMatchupView[];
     /** Manager selection (shared cup header). */
     userTeams: UserTeamsSheetData[];

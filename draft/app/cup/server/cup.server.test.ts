@@ -110,6 +110,30 @@ describe('getCupStandings', () => {
         expect(ann?.points).toBe(5);
         expect(standings.map((s) => s.manager)).toEqual(['ann', 'bob']);
     });
+
+    it('excludes submissions from managers not in userTeams (e.g. non-cup divisions)', () => {
+        const { standings, qualifiers } = getCupStandings({
+            userTeams: USER_TEAMS,
+            cupConfig: CONFIG,
+            submissions: [submission('ann', [1]), submission('outsider', [9])],
+            pointsRows: POINTS,
+        });
+
+        expect(standings.map((s) => s.manager)).toEqual(['ann']);
+        expect(qualifiers.map((q) => q.manager)).toEqual(['ann']);
+    });
+
+    it('returns empty standings and qualifiers when userTeams is empty', () => {
+        const { standings, qualifiers } = getCupStandings({
+            userTeams: [],
+            cupConfig: CONFIG,
+            submissions: [submission('ann', [1])],
+            pointsRows: POINTS,
+        });
+
+        expect(standings).toEqual([]);
+        expect(qualifiers).toEqual([]);
+    });
 });
 
 describe('getCupSubmitData squad picker', () => {
@@ -241,5 +265,25 @@ describe('getCupPageData league tables', () => {
             visibility: 'not_submitted',
             points: null,
         });
+    });
+
+    it('sorts and deduplicates gameweekOptions when play-off extraRounds are present', () => {
+        const pageData = getCupPageData({
+            userTeams: USER_TEAMS,
+            gameweekData,
+            cupConfig: CONFIG,
+            submissions: [],
+            pointsRows: POINTS,
+            extraRounds: [
+                { stage: 'playoff', leg: 1, gameweek: 26, playersRequired: 4, twoLegged: false },
+                // Duplicate of configured GW24 should not create a duplicate option.
+                { stage: 'playoff', leg: 1, gameweek: 24, playersRequired: 4, twoLegged: false },
+            ],
+            now: new Date('2020-06-01T00:00:00Z'),
+        });
+
+        expect(pageData.gameweekOptions.map((o) => o.gameweek)).toEqual([21, 22, 24, 25, 26, 27, 28, 30, 32, 33]);
+        expect(pageData.gameweekOptions.find((o) => o.gameweek === 26)?.label).toContain('Play-off');
+        expect(pageData.gameweekOptions.find((o) => o.gameweek === 24)?.label).toContain('Round of 16');
     });
 });

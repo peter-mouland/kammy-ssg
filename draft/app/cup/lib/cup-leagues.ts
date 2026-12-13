@@ -1,6 +1,7 @@
 /* Location: app/cup/lib/cup-leagues.ts */
 
 import type { ManagerId } from '../../_shared/types/league-types';
+import type { CupRevealedPick } from '../types/cup-page-types';
 import type { CupStanding } from './cup-standings';
 import type { CupTeamVisibility } from './cup-visibility';
 import { fisherYatesShuffle } from './knockout';
@@ -55,6 +56,8 @@ export interface CupLeagueTableEntry {
     points: number;
     /** This gameweek's points, when the team is revealed. */
     gameweekPoints: number | null;
+    /** This gameweek's picked players in rank order, only populated when revealed. */
+    picks: CupRevealedPick[] | null;
     /** Rank across every manager, not just this league. Null until they score. */
     rank: number | null;
     disqualified: boolean;
@@ -72,12 +75,15 @@ export interface LeagueManagerInfo {
     visibility: CupTeamVisibility;
     /** This gameweek's points when revealed, for the status column. */
     points?: number | null;
+    /** This gameweek's revealed picks in rank order. */
+    picks?: CupRevealedPick[] | null;
 }
 
 /**
  * One ranked table per league. Managers with no scored submission yet still
  * appear, on zero points: at the start of the league stage the table is the
- * league, even before anyone has points.
+ * league, even before anyone has points. Disqualified managers sink to the
+ * bottom, matching overall standings.
  */
 export function buildLeagueTables(input: {
     leagues: ManagerId[][];
@@ -98,6 +104,7 @@ export function buildLeagueTables(input: {
                     teamName: info.teamName,
                     points: standing?.points ?? 0,
                     gameweekPoints: info.points ?? null,
+                    picks: info.picks ?? null,
                     rank: standing?.rank ?? null,
                     disqualified: standing?.disqualified ?? false,
                     visibility: info.visibility,
@@ -105,6 +112,7 @@ export function buildLeagueTables(input: {
             })
             .filter((entry): entry is CupLeagueTableEntry => entry !== null)
             .sort((a, b) => {
+                if (a.disqualified !== b.disqualified) return a.disqualified ? 1 : -1;
                 if (b.points !== a.points) return b.points - a.points;
                 if (a.rank !== b.rank) {
                     if (a.rank === null) return 1;

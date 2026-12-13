@@ -79,9 +79,33 @@
     font-size: var(--font-xs);
 }
 
+.revealedCell {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-1);
+}
+
 .revealed {
     color: var(--color-success-text);
     font-weight: var(--font-weight-medium);
+}
+
+.revealedPicks {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-1);
+}
+
+.revealedPick {
+    padding: var(--spacing-1) var(--spacing-2);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-gray-100);
+    color: var(--color-gray-700);
+    font-size: var(--font-xs);
+    font-variant-numeric: tabular-nums;
 }
 
 .hidden {
@@ -101,14 +125,38 @@
     gap: var(--spacing-2);
 }
 
+.matchupCard {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-2);
+    padding: var(--spacing-3);
+    border: 1px solid var(--color-gray-200);
+    border-radius: var(--radius-md);
+}
+
 .matchup {
     display: grid;
     grid-template-columns: 1fr auto auto auto 1fr;
     align-items: center;
     gap: var(--spacing-3);
-    padding: var(--spacing-3);
-    border: 1px solid var(--color-gray-200);
-    border-radius: var(--radius-md);
+}
+
+.matchupPicks {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--spacing-3);
+    padding-top: var(--spacing-2);
+    border-top: 1px solid var(--color-gray-100);
+}
+
+.revealedPicks.home {
+    grid-column: 1;
+    justify-content: flex-end;
+}
+
+.revealedPicks.away {
+    grid-column: 2;
+    justify-content: flex-start;
 }
 
 .matchupName {
