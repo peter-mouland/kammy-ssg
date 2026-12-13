@@ -53,6 +53,22 @@ describe('readPlayerGameweekPointsFromSheet', () => {
 
         expect(await sheet.readPlayerGameweekPointsFromSheet()).toEqual([]);
     });
+
+    it('leaves blank and non-numeric gameweek cells unset while preserving zero scores (#204)', async () => {
+        server.use(
+            sheetValuesHandler({
+                'player-gw-points': [
+                    ['playerCode', 'webName', 'position', 'teamName', 'gw-1', 'gw-2', 'gw-3'],
+                    ['118748', 'Salah', 'mid', 'Liverpool', '0', '', '0pts'],
+                ],
+            }),
+        );
+
+        const [salah] = await sheet.readPlayerGameweekPointsFromSheet();
+        expect(salah['gw-1']).toBe(0);
+        expect(salah['gw-2']).toBeUndefined();
+        expect(salah['gw-3']).toBeUndefined();
+    });
 });
 
 describe('getGameweekPointsSummary', () => {
@@ -62,6 +78,22 @@ describe('getGameweekPointsSummary', () => {
         expect(summary.totalPlayers).toBe(2);
         expect(summary.totalRounds).toBe(2);
         expect(summary.topScorer).toEqual({ playerName: 'Saliba', totalPoints: 16 }); // 11 + 5
+    });
+
+    it('unions gameweek columns across sparse rows when row 0 has blank cells', async () => {
+        server.use(
+            sheetValuesHandler({
+                'player-gw-points': [
+                    ['playerCode', 'webName', 'position', 'teamName', 'gw-1', 'gw-2'],
+                    ['118748', 'Salah', 'mid', 'Liverpool', '7', ''],
+                    ['223340', 'Saliba', 'cb', 'Arsenal', '1', '10'],
+                ],
+            }),
+        );
+
+        const summary = await sheet.getGameweekPointsSummary();
+        expect(summary.totalRounds).toBe(2);
+        expect(summary.topScorer).toEqual({ playerName: 'Saliba', totalPoints: 11 });
     });
 
     it('reports nothing rather than dividing by zero on an empty sheet', async () => {

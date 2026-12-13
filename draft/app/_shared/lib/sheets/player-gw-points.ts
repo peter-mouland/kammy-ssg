@@ -61,11 +61,17 @@ export async function readPlayerGameweekPointsFromSheet(): Promise<PlayerGamewee
                 position: String(row.position ?? ''),
             };
 
-            // Copy every gameweek points column (gw-1, gw-2, …) as a number.
+            // Copy every populated gameweek points column (gw-1, gw-2, …) as a number.
+            // Blank cells stay unset so unprocessed columns cannot masquerade as 0 points (#204).
             for (const key of Object.keys(row)) {
                 if (key.startsWith('gw-')) {
                     const value = row[key];
-                    rowData[key] = typeof value === 'number' ? value : Number.parseFloat(String(value)) || 0;
+                    if (value === undefined || value === null) continue;
+                    if (typeof value === 'string' && value.trim() === '') continue;
+                    const parsed = typeof value === 'number' ? value : Number(String(value).trim());
+                    if (Number.isFinite(parsed)) {
+                        rowData[key] = parsed;
+                    }
                 }
             }
 
@@ -97,9 +103,10 @@ export async function getGameweekPointsSummary(): Promise<{
             };
         }
 
-        // Count round columns
-        const sampleRow = gameweekPointsData[0];
-        const gwColumns = Object.keys(sampleRow).filter((key) => key.startsWith('gw-'));
+        // Union round columns across all rows (rows may be sparse when cells are blank)
+        const gwColumns = Array.from(
+            new Set(gameweekPointsData.flatMap((row) => Object.keys(row).filter((key) => key.startsWith('gw-')))),
+        );
 
         // Calculate total points for each player
         let topScorer: { playerName: string; totalPoints: number } | null = null;
