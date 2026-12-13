@@ -89,7 +89,6 @@ export function getCupPageData(input: {
             {
                 userName: row.userName,
                 teamName: row.teamName,
-                division: row.division,
                 visibility: row.visibility,
                 points: row.points,
             },

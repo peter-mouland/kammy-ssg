@@ -8,7 +8,7 @@ import { createDivisionTeamsDocument } from '../../scoring/index.server';
 import type { DivisionTeamsDocument, RosterByManagerId } from '../../teams';
 import type { PlayerPointsRow } from '../lib/cup-scoring';
 import type { CupConfig, ProcessedCupSheetData } from '../types/cup-types';
-import { getCupStandings, getCupSubmitData } from './cup.server';
+import { getCupPageData, getCupStandings, getCupSubmitData } from './cup.server';
 
 process.env.KAMMY_FIXTURE_FIRESTORE = '1';
 
@@ -157,5 +157,42 @@ describe('getCupSubmitData squad picker', () => {
 
         expect(pageData.squad.map((player) => player.code)).toEqual([1, 2]);
         expect(pageData.squadGameweek).toBe(21);
+    });
+});
+
+describe('getCupPageData league tables', () => {
+    const gameweekData = {
+        fplEvent: { id: 21, deadline_time: '2020-01-02T00:00:00Z', finished: true },
+        start: new Date('2020-01-01T00:00:00Z'),
+        end: new Date('2020-01-02T00:00:00Z'),
+    } as unknown as GameWeekData;
+
+    it('builds one table per generated league and an Unassigned table for managers in none', () => {
+        const pageData = getCupPageData({
+            userTeams: USER_TEAMS,
+            gameweekData,
+            cupConfig: { ...CONFIG, league: [21], leagues: [['ann']] },
+            submissions: [submission('ann', [1]), submission('bob', [2])],
+            pointsRows: POINTS,
+            now: new Date('2020-06-01T00:00:00Z'),
+        });
+
+        expect(pageData.leagueTables.map((table) => table.name)).toEqual(['League A', 'Unassigned']);
+        expect(pageData.leagueTables[0]?.entries.map((entry) => entry.manager)).toEqual(['ann']);
+        expect(pageData.leagueTables[0]?.entries[0]).toMatchObject({ points: 5, rank: 1 });
+        expect(pageData.leagueTables[1]?.entries.map((entry) => entry.manager)).toEqual(['bob']);
+    });
+
+    it('has no league tables until leagues are generated', () => {
+        const pageData = getCupPageData({
+            userTeams: USER_TEAMS,
+            gameweekData,
+            cupConfig: { ...CONFIG, league: [21] },
+            submissions: [submission('ann', [1])],
+            pointsRows: POINTS,
+            now: new Date('2020-06-01T00:00:00Z'),
+        });
+
+        expect(pageData.leagueTables).toEqual([]);
     });
 });

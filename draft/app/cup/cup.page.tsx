@@ -97,14 +97,6 @@ function StageMatchups({ data }: { data: CupPageData }) {
 }
 
 function LeagueTables({ data }: { data: CupPageData }) {
-    if (data.leagueTables.length === 0) {
-        return (
-            <p className={styles.notice}>
-                The leagues haven't been generated yet — an admin can draw them from the cup admin page. Everyone is in
-                one table until then.
-            </p>
-        );
-    }
     return (
         <>
             {data.leagueTables.map((league) => (
@@ -207,29 +199,35 @@ export function CupPage() {
                 ) : data.leagueTables.length > 0 ? (
                     <LeagueTables data={data} />
                 ) : (
-                    <table className={styles.table}>
-                        <thead>
-                            <tr>
-                                <th className={styles.headerCell}>Manager</th>
-                                <th className={styles.headerCell}>Division</th>
-                                <th className={styles.headerCell}>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {data.rows.map((row) => (
-                                <tr key={row.manager}>
-                                    <td className={styles.cell}>
-                                        <span className={styles.managerName}>{row.userName}</span>
-                                        <span className={styles.teamName}>{row.teamName}</span>
-                                    </td>
-                                    <td className={styles.cell}>{row.division}</td>
-                                    <td className={styles.cell}>
-                                        <StatusCell row={row} />
-                                    </td>
+                    <>
+                        <p className={styles.notice}>
+                            The leagues haven't been generated yet, so everyone is in one table. An admin can draw them
+                            from the cup admin page.
+                        </p>
+                        <table className={styles.table}>
+                            <thead>
+                                <tr>
+                                    <th className={styles.headerCell}>Manager</th>
+                                    <th className={styles.headerCell}>Division</th>
+                                    <th className={styles.headerCell}>Status</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                {data.rows.map((row) => (
+                                    <tr key={row.manager}>
+                                        <td className={styles.cell}>
+                                            <span className={styles.managerName}>{row.userName}</span>
+                                            <span className={styles.teamName}>{row.teamName}</span>
+                                        </td>
+                                        <td className={styles.cell}>{row.division}</td>
+                                        <td className={styles.cell}>
+                                            <StatusCell row={row} />
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </>
                 )
             ) : (
                 <p className={styles.notice}>
