@@ -49,12 +49,12 @@ export async function generateAutopicksAction(input: { gameweek: number }): Prom
     const [allUserTeams, divisions] = await Promise.all([readUserTeams(), readDivisions()]);
     const userTeams = cupEligibleManagers(allUserTeams, divisions);
 
-    // One document read per division for the managers in it, not one walk per
-    // manager: find each division's latest scored gameweek once, read that
-    // document, and take every missing manager's roster from it. A manager
-    // absent from that document falls back per manager to their most recent
-    // squad, the same squad the picker and submit read: without that, they
-    // could be neither autopicked nor resolved.
+    // Find each division's latest scored gameweek once and read that one
+    // document for the managers in it. A manager absent from that document
+    // falls back per manager to their most recent squad (which walks earlier
+    // documents, so the fallback path costs more reads), the same squad the
+    // picker and submit read: without that, they could be neither autopicked
+    // nor resolved.
     const missing = userTeams.filter(
         (team) => !submissions.some((s) => s.manager === team.userId && s.gameweek === gameweek),
     );

@@ -1,5 +1,6 @@
 /* Location: app/cup/cup-admin.route.test.ts */
 
+import { HttpResponse, http, passthrough } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { CACHE_KEYS } from '../_shared/lib/cache/cache-config';
@@ -139,6 +140,48 @@ describe('cup admin league generation', () => {
         expect(result.success).toBe(false);
         expect(result.error).toMatch(/can no longer be regenerated/i);
         expect(configValue('leagues')).toBeUndefined();
+    });
+
+    it('fails the gameweek save when the existing config cannot be read, keeping the leagues', async () => {
+        await seedEvents('2099-01-01T00:00:00Z');
+        await post({ actionType: 'generateLeagues', leagueSize: '2' });
+        const leaguesBefore = configValue('leagues');
+        dataCache.clear();
+        server.use(
+            http.get('https://sheets.googleapis.com/v4/spreadsheets/:id/values/:range', ({ params }) =>
+                String(params.range).includes('CupConfig')
+                    ? HttpResponse.json({ error: { code: 500, message: 'boom' } }, { status: 500 })
+                    : passthrough(),
+            ),
+        );
+
+        const result = await post({
+            actionType: 'setConfig',
+            season: '2526',
+            league: '3,4',
+            r16: '5,6',
+            qf: '7,8',
+            sf: '9,10',
+            final: '11',
+        });
+
+        expect(result.success).toBe(false);
+        expect(configValue('leagues')).toBe(leaguesBefore);
+    });
+
+    it('refuses to generate when the earliest league gameweek is not in the calendar', async () => {
+        await dataCache.get(CACHE_KEYS.FPL.EVENTS, async () => [
+            {
+                fplEvent: { id: 4, deadline_time: '2099-01-08T00:00:00Z', finished: false },
+                start: new Date('2020-01-01T00:00:00Z'),
+                end: new Date('2099-01-08T00:00:00Z'),
+            },
+        ]);
+
+        const result = await post({ actionType: 'generateLeagues', leagueSize: '2' });
+
+        expect(result.success).toBe(false);
+        expect(result.error).toMatch(/not in the FPL calendar/i);
     });
 
     it('locks on the earliest league gameweek even when the saved list is unsorted', async () => {
