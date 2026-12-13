@@ -1,13 +1,7 @@
 /* Location: app/cup/lib/cup-matchups.test.ts */
 
 import { describe, expect, it } from 'vitest';
-import type {
-    CupConfig,
-    CupMatchup,
-    CupRound,
-    CupSubmissionStatus,
-    ProcessedCupSheetData,
-} from '../types/cup-types';
+import type { CupConfig, CupMatchup, CupRound, CupSubmissionStatus, ProcessedCupSheetData } from '../types/cup-types';
 import { buildStageMatchups } from './cup-matchups';
 import type { PlayerPointsRow } from './cup-scoring';
 
@@ -21,8 +15,8 @@ const CONFIG: CupConfig = {
 };
 
 const POINTS: PlayerPointsRow[] = [
-    { playerCode: 1, 'gw-24': 5, 'gw-25': 4 },
-    { playerCode: 2, 'gw-24': 3, 'gw-25': 6 },
+    { playerCode: 1, 'gw-24': 5, 'gw-25': 4, 'gw-26': 7 },
+    { playerCode: 2, 'gw-24': 3, 'gw-25': 6, 'gw-26': 2 },
 ];
 
 function sub(
@@ -37,8 +31,8 @@ function sub(
         manager,
         division: 'championship',
         gameweek,
-        stage: 'r16',
-        leg: gameweek === 24 ? 1 : 2,
+        stage: gameweek === 26 ? 'playoff' : 'r16',
+        leg: gameweek === 25 ? 2 : 1,
         players,
         submittedByAdmin: false,
         adminReason: '',
@@ -58,6 +52,10 @@ describe('buildStageMatchups', () => {
             ['a', 'Alice'],
             ['b', 'Bob'],
         ]),
+        playerNameByCode: new Map([
+            [1, 'Salah'],
+            [2, 'Saka'],
+        ]),
     };
 
     it('pairs the two managers and names them', () => {
@@ -70,7 +68,7 @@ describe('buildStageMatchups', () => {
         expect(tie?.away.name).toBe('Bob');
     });
 
-    it('shows leg points and aggregate only when both legs are revealed', () => {
+    it('shows leg points, revealed picks, and aggregate only when both legs are revealed', () => {
         const submissions = [sub('a', 24, [1]), sub('a', 25, [1, 2])];
         const [tie] = buildStageMatchups({
             ...base,
@@ -79,6 +77,10 @@ describe('buildStageMatchups', () => {
         });
         expect(tie?.home.points).toBe(10); // gw25 (viewed leg): player1(4) + player2(6)
         expect(tie?.home.aggregate).toBe(15); // gw24 (5) + gw25 (10)
+        expect(tie?.home.picks).toEqual([
+            { code: 1, name: 'Salah', points: 4 },
+            { code: 2, name: 'Saka', points: 6 },
+        ]);
     });
 
     it('reveals a pending (unconfirmed) submission once the deadline has passed', () => {
@@ -100,15 +102,35 @@ describe('buildStageMatchups', () => {
             deadlinePassedFor: () => true,
         });
         expect(tie?.home.points).toBe(6); // player 2's gw25 stands; rejected [1, 2] ignored
+        expect(tie?.home.picks).toEqual([{ code: 2, name: 'Saka', points: 6 }]);
     });
 
-    it('hides points when only a REJECTED row exists (#203)', () => {
+    it('hides points and picks when only a REJECTED row exists (#203)', () => {
         const [tie] = buildStageMatchups({
             ...base,
             submissions: [sub('a', 25, [1, 2], 'REJECTED')],
             deadlinePassedFor: () => true,
         });
         expect(tie?.home.points).toBeNull();
+        expect(tie?.home.picks).toBeNull();
+    });
+
+    it('scores play-off ties using the play-off round gameweek and filters by gameweek', () => {
+        const playoffRound: CupRound = { stage: 'playoff', leg: 1, gameweek: 26, playersRequired: 4, twoLegged: false };
+        const matchups = buildStageMatchups({
+            ...base,
+            bracket: [
+                { stage: 'playoff', tie: 0, home: 'a', away: 'b', gameweek: 26 },
+                { stage: 'playoff', tie: 1, home: 'a', away: 'b', gameweek: 29 },
+            ],
+            round: playoffRound,
+            submissions: [sub('a', 26, [1]), sub('b', 26, [2])],
+            deadlinePassedFor: () => true,
+        });
+        expect(matchups).toHaveLength(1);
+        expect(matchups[0]?.home.points).toBe(7);
+        expect(matchups[0]?.away.points).toBe(2);
+        expect(matchups[0]?.home.picks).toEqual([{ code: 1, name: 'Salah', points: 7 }]);
     });
 
     it('hides points until the leg is revealed', () => {
@@ -120,6 +142,7 @@ describe('buildStageMatchups', () => {
         });
         expect(tie?.home.points).toBeNull();
         expect(tie?.home.aggregate).toBeNull();
+        expect(tie?.home.picks).toBeNull();
     });
 
     it('labels a missing opponent as a BYE', () => {

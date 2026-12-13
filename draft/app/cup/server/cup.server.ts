@@ -8,7 +8,13 @@ import { gameweekOptionLabel, getRoundForGameweek, resolveCupRounds } from '../l
 import { isDeadlinePassed, isSubmissionOpen } from '../lib/cup-deadlines';
 import type { CupFixture } from '../lib/cup-fixtures';
 import { buildLeagueTables } from '../lib/cup-leagues';
-import { buildGameweekPointsMap, type PlayerPointsRow, scoreSubmission } from '../lib/cup-scoring';
+import {
+    buildGameweekPointsMap,
+    buildPlayerNameMap,
+    buildRevealedPicks,
+    type PlayerPointsRow,
+    scoreSubmission,
+} from '../lib/cup-scoring';
 import { getCupSquad } from '../lib/cup-squad';
 import { computeLeagueStandings, getQualifiers, type ScoredSubmission } from '../lib/cup-standings';
 import { findCountingSubmission, findUsedPlayers, latestCountingSubmissions } from '../lib/cup-submission';
@@ -23,8 +29,27 @@ import type {
 import type { CupConfig, CupRound, ProcessedCupSheetData } from '../types/cup-types';
 
 /**
+ * Combine configured cup rounds and extra (play-off) rounds into deduplicated
+ * selector options sorted ascending by gameweek. Configured rounds win if an
+ * extra round shares the same gameweek.
+ */
+function buildGameweekOptions(cupConfig: CupConfig, extraRounds: CupRound[]): CupGameweekOption[] {
+    const byGameweek = new Map<number, CupGameweekOption>();
+    for (const round of resolveCupRounds(cupConfig)) {
+        byGameweek.set(round.gameweek, { gameweek: round.gameweek, label: gameweekOptionLabel(round) });
+    }
+    for (const round of extraRounds) {
+        if (!byGameweek.has(round.gameweek)) {
+            byGameweek.set(round.gameweek, { gameweek: round.gameweek, label: gameweekOptionLabel(round) });
+        }
+    }
+    return [...byGameweek.values()].sort((a, b) => a.gameweek - b.gameweek);
+}
+
+/**
  * Build the cross-division cup overview for the current gameweek's round: every
- * manager with their team's visibility (hidden until deadline).
+ * manager with their team's visibility (hidden until deadline), revealed picks,
+ * league tables, and overall standings.
  */
 export function getCupPageData(input: {
     userTeams: UserTeamsSheetData[];
@@ -32,14 +57,20 @@ export function getCupPageData(input: {
     cupConfig: CupConfig;
     submissions: ProcessedCupSheetData[];
     pointsRows: PlayerPointsRow[];
+    /** Pre-built code -> name lookup when the caller already built one. */
+    playerNameByCode?: Map<number, string>;
+    /** Rounds outside the config, e.g. play-off ties on the bracket. */
+    extraRounds?: CupRound[];
     now?: Date;
 }): Omit<CupPageData, 'bracket' | 'fixtures' | 'stageMatchups' | 'userTeams' | 'selectedUserId'> {
     const { userTeams, gameweekData, cupConfig, submissions, pointsRows } = input;
+    const extraRounds = input.extraRounds ?? [];
     const now = input.now ?? clockNow();
     const gameweek = gameweekData.fplEvent.id;
-    const round = getRoundForGameweek(cupConfig, gameweek);
+    const round = getRoundForGameweek(cupConfig, gameweek, extraRounds);
     const deadlinePassed = isDeadlinePassed(gameweekData, now);
     const currentPoints = buildGameweekPointsMap(pointsRows, gameweek);
+    const playerNameByCode = input.playerNameByCode ?? buildPlayerNameMap(pointsRows);
 
     const rows: CupOverviewRow[] = userTeams.map((team) => {
         const submission = findCountingSubmission(submissions, team.userId, gameweek);
@@ -56,6 +87,7 @@ export function getCupPageData(input: {
             division: team.divisionId,
             visibility,
             players: revealed ? submission.players : null,
+            picks: revealed ? buildRevealedPicks(submission.players, playerNameByCode, currentPoints) : null,
             points: revealed ? scoreSubmission(submission.players, currentPoints) : null,
         };
     });
@@ -73,6 +105,7 @@ export function getCupPageData(input: {
                 teamName: row.teamName,
                 visibility: row.visibility,
                 points: row.points,
+                picks: row.picks,
             },
         ]),
     );
@@ -95,10 +128,7 @@ export function getCupPageData(input: {
         }
     }
 
-    const gameweekOptions: CupGameweekOption[] = resolveCupRounds(cupConfig).map((r) => ({
-        gameweek: r.gameweek,
-        label: gameweekOptionLabel(r),
-    }));
+    const gameweekOptions = buildGameweekOptions(cupConfig, extraRounds);
 
     return {
         hasConfig: !!round,
@@ -126,6 +156,7 @@ export function getCupStandings(input: {
     pointsRows: PlayerPointsRow[];
 }) {
     const { userTeams, cupConfig, submissions, pointsRows } = input;
+    const eligibleManagers = new Set(userTeams.map((team) => team.userId));
 
     // Build one points map per league gameweek up front rather than rebuilding it (an
     // O(players) pass) for every submission — scoring is on the app's hot path.
@@ -136,7 +167,9 @@ export function getCupStandings(input: {
     // Resubmits append rows: only the latest counting row per manager+gameweek
     // counts, so a corrected team neither double-scores nor double-counts
     // autopicks. REJECTED rows are skipped so an earlier valid row stands.
-    const latest = latestCountingSubmissions(submissions);
+    const latest = latestCountingSubmissions(submissions).filter((submission) =>
+        eligibleManagers.has(submission.manager),
+    );
 
     const scored: ScoredSubmission[] = latest
         .filter((submission) => cupConfig.league.includes(submission.gameweek))
@@ -204,16 +237,7 @@ export async function getCupSubmitData(input: {
     const rawDeadline = gameweekData.fplEvent.deadline_time;
     const deadline = typeof rawDeadline === 'string' ? rawDeadline : rawDeadline.toISOString();
 
-    const gameweekOptions: CupGameweekOption[] = [
-        ...resolveCupRounds(cupConfig).map((r) => ({
-            gameweek: r.gameweek,
-            label: gameweekOptionLabel(r),
-        })),
-        ...extraRounds.map((r) => ({
-            gameweek: r.gameweek,
-            label: gameweekOptionLabel(r),
-        })),
-    ];
+    const gameweekOptions = buildGameweekOptions(cupConfig, extraRounds);
 
     const empty: CupSubmitPageData = {
         hasConfig: !!round,

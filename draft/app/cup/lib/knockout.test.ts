@@ -9,6 +9,7 @@ import {
     nextPlayoffTie,
     openPlayoffRounds,
     pairIntoMatchups,
+    playoffRoundsFromBracket,
     resolveTie,
 } from './knockout';
 
@@ -97,9 +98,7 @@ describe('play-off helpers', () => {
     it('builds submittable rounds for a manager’s open play-off ties', () => {
         const rounds = openPlayoffRounds(bracket, 'a');
 
-        expect(rounds).toEqual([
-            { stage: 'playoff', leg: 1, gameweek: 11, playersRequired: 4, twoLegged: false },
-        ]);
+        expect(rounds).toEqual([{ stage: 'playoff', leg: 1, gameweek: 11, playersRequired: 4, twoLegged: false }]);
         expect(openPlayoffRounds(bracket, 'b').map((round) => round.gameweek)).toEqual([11]);
     });
 
@@ -111,6 +110,19 @@ describe('play-off helpers', () => {
     it('allocates the next play-off tie index', () => {
         expect(nextPlayoffTie(bracket)).toBe(2);
         expect(nextPlayoffTie([])).toBe(0);
+    });
+
+    it('derives deduplicated, ascending play-off rounds from the bracket and respects openOnly', () => {
+        const multi = [
+            { stage: 'playoff' as const, tie: 0, home: 'a', away: 'b', gameweek: 14 },
+            { stage: 'playoff' as const, tie: 1, home: 'c', away: 'd', gameweek: 11, winner: 'c' },
+            { stage: 'playoff' as const, tie: 2, home: 'e', away: 'f', gameweek: 14 },
+            { stage: 'playoff' as const, tie: 3, home: 'g', away: 'h' }, // missing gameweek
+            { stage: 'r16' as const, tie: 0, home: 'a', away: 'b' },
+        ];
+
+        expect(playoffRoundsFromBracket(multi).map((r) => r.gameweek)).toEqual([11, 14]);
+        expect(playoffRoundsFromBracket(multi, { openOnly: true }).map((r) => r.gameweek)).toEqual([14]);
     });
 });
 

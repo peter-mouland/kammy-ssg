@@ -7,7 +7,7 @@ import { setUserSelection } from '../_shared/features/user-selection/user-select
 import { CupFixtures } from './components/cup-fixtures';
 import styles from './cup.module.css';
 import { CUP_STAGES } from './lib/cup-rules';
-import type { CupOverviewRow, CupPageData } from './types/cup-page-types';
+import type { CupOverviewRow, CupPageData, CupRevealedPick } from './types/cup-page-types';
 
 function GameweekSelector({ data }: { data: CupPageData }) {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -34,16 +34,36 @@ function GameweekSelector({ data }: { data: CupPageData }) {
     );
 }
 
+function RevealedPicksList({ picks, className }: { picks: CupRevealedPick[] | null | undefined; className?: string }) {
+    if (!picks || picks.length === 0) return null;
+    return (
+        <ul className={className ? `${styles.revealedPicks} ${className}` : styles.revealedPicks}>
+            {picks.map((pick, index) => (
+                <li key={`${index}-${pick.code}`} className={styles.revealedPick}>
+                    #{index + 1} {pick.name} ({pick.points})
+                </li>
+            ))}
+        </ul>
+    );
+}
+
 /** One status cell for every cup table, so they cannot drift apart. */
 function SubmissionStatus({
     visibility,
     points,
+    picks,
 }: {
     visibility: CupOverviewRow['visibility'];
     points?: number | null;
+    picks?: CupRevealedPick[] | null;
 }) {
     if (visibility === 'revealed') {
-        return <span className={styles.revealed}>{points ?? 0} pts</span>;
+        return (
+            <div className={styles.revealedCell}>
+                <span className={styles.revealed}>{points ?? 0} pts</span>
+                <RevealedPicksList picks={picks} />
+            </div>
+        );
     }
     if (visibility === 'submitted_hidden') {
         return <span className={styles.hidden}>🔒 Hidden until deadline</span>;
@@ -52,7 +72,7 @@ function SubmissionStatus({
 }
 
 function StatusCell({ row }: { row: CupOverviewRow }) {
-    return <SubmissionStatus visibility={row.visibility} points={row.points} />;
+    return <SubmissionStatus visibility={row.visibility} points={row.points} picks={row.picks} />;
 }
 
 function sideScore(points: number | null, aggregate: number | null): string {
@@ -71,27 +91,38 @@ function StageMatchups({ data }: { data: CupPageData }) {
     }
     return (
         <ul className={styles.matchupList}>
-            {data.stageMatchups.map((matchup) => (
-                <li key={matchup.tie} className={styles.matchup}>
-                    <span
-                        className={`${styles.matchupName} ${matchup.winner && matchup.winner === matchup.home.manager ? styles.matchupWinner : ''}`}
-                    >
-                        {matchup.home.name}
-                    </span>
-                    <span className={styles.matchupScore}>
-                        {sideScore(matchup.home.points, matchup.home.aggregate)}
-                    </span>
-                    <span className={styles.vs}>v</span>
-                    <span className={styles.matchupScore}>
-                        {sideScore(matchup.away.points, matchup.away.aggregate)}
-                    </span>
-                    <span
-                        className={`${styles.matchupName} ${matchup.winner && matchup.winner === matchup.away.manager ? styles.matchupWinner : ''}`}
-                    >
-                        {matchup.away.name}
-                    </span>
-                </li>
-            ))}
+            {data.stageMatchups.map((matchup) => {
+                const hasPicks = (matchup.home.picks?.length ?? 0) > 0 || (matchup.away.picks?.length ?? 0) > 0;
+                return (
+                    <li key={matchup.tie} className={styles.matchupCard}>
+                        <div className={styles.matchup}>
+                            <span
+                                className={`${styles.matchupName} ${matchup.winner && matchup.winner === matchup.home.manager ? styles.matchupWinner : ''}`}
+                            >
+                                {matchup.home.name}
+                            </span>
+                            <span className={styles.matchupScore}>
+                                {sideScore(matchup.home.points, matchup.home.aggregate)}
+                            </span>
+                            <span className={styles.vs}>v</span>
+                            <span className={styles.matchupScore}>
+                                {sideScore(matchup.away.points, matchup.away.aggregate)}
+                            </span>
+                            <span
+                                className={`${styles.matchupName} ${matchup.winner && matchup.winner === matchup.away.manager ? styles.matchupWinner : ''}`}
+                            >
+                                {matchup.away.name}
+                            </span>
+                        </div>
+                        {hasPicks && (
+                            <div className={styles.matchupPicks}>
+                                <RevealedPicksList picks={matchup.home.picks} className={styles.home} />
+                                <RevealedPicksList picks={matchup.away.picks} className={styles.away} />
+                            </div>
+                        )}
+                    </li>
+                );
+            })}
         </ul>
     );
 }
@@ -125,7 +156,11 @@ function LeagueTables({ data }: { data: CupPageData }) {
                                     </td>
                                     <td className={styles.cell}>{entry.points}</td>
                                     <td className={styles.cell}>
-                                        <SubmissionStatus visibility={entry.visibility} points={entry.gameweekPoints} />
+                                        <SubmissionStatus
+                                            visibility={entry.visibility}
+                                            points={entry.gameweekPoints}
+                                            picks={entry.picks}
+                                        />
                                     </td>
                                 </tr>
                             ))}

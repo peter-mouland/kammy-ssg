@@ -1,5 +1,7 @@
 /* Location: app/cup/lib/cup-scoring.ts */
 
+import type { CupRevealedPick } from '../types/cup-page-types';
+
 /**
  * Cup scoring reuses the site's existing per-player league points (the
  * `player-gw-points` sheet, columns `gw-1`, `gw-2`, …). We never recompute
@@ -54,6 +56,32 @@ export function hasGameweekPoints(rows: PlayerPointsRow[], gameweek: number): bo
     const base = `gw-${gameweek}`;
     const second = `gw-${gameweek}-b`;
     return rows.some((row) => isNumericPointValue(row[base]) || isNumericPointValue(row[second]));
+}
+
+/**
+ * Build a playerCode -> webName lookup from `player-gw-points` rows so revealed
+ * cup picks display readable names without an extra FPL/Firestore fetch.
+ */
+export function buildPlayerNameMap(rows: PlayerPointsRow[]): Map<number, string> {
+    const map = new Map<number, string>();
+    for (const row of rows) {
+        const name = typeof row.webName === 'string' ? row.webName.trim() : '';
+        if (name) map.set(Number(row.playerCode), name);
+    }
+    return map;
+}
+
+/** Resolve picked player codes into displayable picks in rank order. */
+export function buildRevealedPicks(
+    players: number[],
+    playerNameByCode: Map<number, string>,
+    pointsByCode: Map<number, number>,
+): CupRevealedPick[] {
+    return players.map((code) => ({
+        code,
+        name: playerNameByCode.get(code) ?? `#${code}`,
+        points: pointsByCode.get(code) ?? 0,
+    }));
 }
 
 /** Total points for a submission = sum of its players' league points that gameweek. */

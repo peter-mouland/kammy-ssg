@@ -20,7 +20,15 @@ export interface AdminDashboardData {
 // ADMIN NAVIGATION TYPES
 // ==========================================
 
-type AdminSectionKey = 'overview' | 'draft' | 'newPlayers' | 'transfers' | 'points' | 'settings' | 'setupNewSeason';
+type AdminSectionKey =
+    | 'overview'
+    | 'draft'
+    | 'newPlayers'
+    | 'transfers'
+    | 'points'
+    | 'settings'
+    | 'setupNewSeason'
+    | 'cup';
 
 export interface AdminNavItem {
     key: AdminSectionKey;

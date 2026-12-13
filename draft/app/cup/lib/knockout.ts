@@ -104,6 +104,29 @@ export function openPlayoffRounds(bracket: CupMatchup[], manager: ManagerId): Cu
         }));
 }
 
+/**
+ * Distinct play-off rounds on the bracket (one per unique gameweek, ascending).
+ * Pass `{ openOnly: true }` for actions that only apply to unresolved play-offs
+ * (such as autopicks); omit for overview pages that also show completed ones.
+ */
+export function playoffRoundsFromBracket(bracket: CupMatchup[], options: { openOnly?: boolean } = {}): CupRound[] {
+    const gameweeks = new Set<number>();
+    for (const matchup of bracket) {
+        if (matchup.stage !== 'playoff' || matchup.gameweek === undefined) continue;
+        if (options.openOnly && matchup.winner) continue;
+        gameweeks.add(matchup.gameweek);
+    }
+    return [...gameweeks]
+        .sort((a, b) => a - b)
+        .map((gameweek) => ({
+            stage: 'playoff' as const,
+            leg: 1,
+            gameweek,
+            playersRequired: CUP_STAGES.playoff.playersRequired,
+            twoLegged: false,
+        }));
+}
+
 /** The next play-off tie index. */
 export function nextPlayoffTie(bracket: CupMatchup[]): number {
     return (
