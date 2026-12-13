@@ -1,13 +1,17 @@
 /* Location: app/cup/server/actions/submit-cup-team.action.ts */
 
 import { fplApiCache } from '../../../_shared/lib/fpl/api-cache';
+import { cupEligibleManagers } from '../../../_shared/lib/league-divisions';
+import { readDivisions } from '../../../_shared/lib/sheets/divisions';
+import { readUserTeams } from '../../../_shared/lib/sheets/user-teams';
 import type { DivisionId } from '../../../_shared/types/league-types';
 import { getLatestTeamsForGameweek } from '../../../scoring/index.server';
 import { getRoundForGameweek } from '../../lib/cup-config';
 import { isSubmissionOpen } from '../../lib/cup-deadlines';
+import { CUP_STAGES, isKnockoutStage } from '../../lib/cup-rules';
 import { getCupSquad } from '../../lib/cup-squad';
 import { findUsedPlayers, validateCupSubmission } from '../../lib/cup-submission';
-import { openPlayoffRounds } from '../../lib/knockout';
+import { isManagerInStageDraw, openPlayoffRounds } from '../../lib/knockout';
 import type { CupRound, CupStageId, ProcessedCupSheetData } from '../../types/cup-types';
 import { addCupSubmission, readCupBracket, readCupConfig, readCupSubmissions } from '../cup-sheets';
 
@@ -33,12 +37,11 @@ export async function handleCupSubmission(input: {
         return { success: false, error: 'Missing manager, division or gameweek.' };
     }
 
-    const [cupConfig, submissions, bracket] = await Promise.all([
-        readCupConfig(),
-        readCupSubmissions(),
-        readCupBracket().catch(() => []),
-    ]);
+    const [cupConfig, submissions] = await Promise.all([readCupConfig(), readCupSubmissions()]);
     const configRound = getRoundForGameweek(cupConfig, gameweek);
+    // Only read the bracket when checking a knockout draw or looking up a
+    // play-off round; do not swallow transient bracket read errors there.
+    const bracket = configRound?.stage === 'league' ? [] : await readCupBracket();
     // Play-off ties (rule 4.8) are submitted outside the config: any four
     // players, but only while the tie is still open.
     const round: CupRound | null =
@@ -61,10 +64,23 @@ export async function handleCupSubmission(input: {
         return { success: false, error: 'The submission window for this round has closed.' };
     }
 
+    // Verify the manager belongs to a cup-eligible division (e.g. excludes Great Scott).
+    const [allUserTeams, divisions] = await Promise.all([readUserTeams(), readDivisions()]);
+    const eligible = cupEligibleManagers(allUserTeams, divisions);
+    const eligibleTeam = eligible.find((t) => t.userId === manager);
+    if (!eligibleTeam) {
+        return { success: false, error: 'You are not entered in the cup.' };
+    }
+
+    // In knockout stages, only managers paired on the bracket for that stage may submit.
+    if (isKnockoutStage(round.stage) && !isManagerInStageDraw(bracket, round.stage, manager)) {
+        return { success: false, error: `You are not in the ${CUP_STAGES[round.stage].label} draw.` };
+    }
+
     // The picker fell back to the manager's most recent squad (the round's own
     // gameweek has no document before its deadline), so validation must read
     // the same squad or every pick from it is refused.
-    const team = await getLatestTeamsForGameweek(division, manager, gameweek);
+    const team = await getLatestTeamsForGameweek(eligibleTeam.divisionId, manager, gameweek);
     if (!team) {
         return { success: false, error: 'Could not find your squad for this gameweek.' };
     }
@@ -88,7 +104,7 @@ export async function handleCupSubmission(input: {
         status: 'PENDING',
         timestamp: new Date(),
         manager,
-        division,
+        division: eligibleTeam.divisionId,
         gameweek,
         stage: round.stage as CupStageId,
         leg: round.leg,

@@ -1,6 +1,7 @@
 import type { CupConfigRow } from '../../_shared/types/sheets-types';
 /* Location: app/cup/lib/cup-config.ts */
 
+import type { CupGameweekOption } from '../types/cup-page-types';
 import type { CupConfig, CupRound, CupStageId } from '../types/cup-types';
 import { CUP_STAGES } from './cup-rules';
 
@@ -62,6 +63,24 @@ export function gameweekOptionLabel(round: CupRound): string {
 }
 
 /**
+ * Combine configured cup rounds and extra (play-off) rounds into deduplicated
+ * selector options sorted ascending by gameweek. Configured rounds win if an
+ * extra round shares the same gameweek.
+ */
+export function buildGameweekOptions(cupConfig: CupConfig, extraRounds: CupRound[] = []): CupGameweekOption[] {
+    const byGameweek = new Map<number, CupGameweekOption>();
+    for (const round of resolveCupRounds(cupConfig)) {
+        byGameweek.set(round.gameweek, { gameweek: round.gameweek, label: gameweekOptionLabel(round) });
+    }
+    for (const round of extraRounds) {
+        if (!byGameweek.has(round.gameweek)) {
+            byGameweek.set(round.gameweek, { gameweek: round.gameweek, label: gameweekOptionLabel(round) });
+        }
+    }
+    return [...byGameweek.values()].sort((a, b) => a.gameweek - b.gameweek);
+}
+
+/**
  * The round (stage + leg) played in a given gameweek, if any. `extraRounds`
  * covers rounds outside the config — play-off ties carry their own gameweek.
  */
@@ -99,6 +118,92 @@ export function getOtherLegGameweek(config: CupConfig, round: CupRound): number 
  * the typed CupConfig, and are unit-tested independently of the sheet client.
  */
 export type { CupConfigRow };
+
+const STRICT_POSITIVE_INT = /^\d+$/;
+
+function parseStrictPositiveInt(raw: string): number | null {
+    const trimmed = raw.trim();
+    if (!STRICT_POSITIVE_INT.test(trimmed)) return null;
+    const parsed = Number.parseInt(trimmed, 10);
+    return parsed > 0 ? parsed : null;
+}
+
+/**
+ * Parse a comma-separated list of positive integer gameweeks strictly, returning
+ * `null` if empty or if any token contains non-digit characters (e.g. `"3, foo, 4"` or `"5a"`).
+ */
+export function parseStrictGameweekList(value: string): number[] | null {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    const result: number[] = [];
+    for (const part of trimmed.split(',')) {
+        const parsed = parseStrictPositiveInt(part);
+        if (parsed === null) return null;
+        result.push(parsed);
+    }
+    return result;
+}
+
+export type CupConfigValidationResult =
+    | {
+          valid: true;
+          gameweeks: {
+              league: number[];
+              r16: [number, number];
+              qf: [number, number];
+              sf: [number, number];
+              final: number;
+          };
+      }
+    | { valid: false; error: string };
+
+/** Validate raw admin form strings before saving CupConfig gameweeks. */
+export function parseAndValidateCupConfigForm(fields: {
+    league: string;
+    r16: string;
+    qf: string;
+    sf: string;
+    final: string;
+}): CupConfigValidationResult {
+    const league = parseStrictGameweekList(fields.league);
+    if (!league || league.length === 0) {
+        return { valid: false, error: 'Enter at least one valid gameweek for the league stage.' };
+    }
+
+    const r16 = parseStrictGameweekList(fields.r16);
+    if (!r16 || r16.length !== 2) {
+        return { valid: false, error: 'Round of 16 needs exactly two valid gameweeks (leg 1, leg 2).' };
+    }
+    const qf = parseStrictGameweekList(fields.qf);
+    if (!qf || qf.length !== 2) {
+        return { valid: false, error: 'Quarter Final needs exactly two valid gameweeks (leg 1, leg 2).' };
+    }
+    const sf = parseStrictGameweekList(fields.sf);
+    if (!sf || sf.length !== 2) {
+        return { valid: false, error: 'Semi Final needs exactly two valid gameweeks (leg 1, leg 2).' };
+    }
+
+    const final = parseStrictPositiveInt(fields.final);
+    if (final === null) {
+        return { valid: false, error: 'Enter a valid gameweek for the final.' };
+    }
+
+    const all = [...league, ...r16, ...qf, ...sf, final];
+    if (new Set(all).size !== all.length) {
+        return { valid: false, error: 'Each cup round must use a distinct gameweek.' };
+    }
+
+    return {
+        valid: true,
+        gameweeks: {
+            league,
+            r16: [r16[0] as number, r16[1] as number],
+            qf: [qf[0] as number, qf[1] as number],
+            sf: [sf[0] as number, sf[1] as number],
+            final,
+        },
+    };
+}
 
 function parseGameweekList(value: string): number[] {
     return value

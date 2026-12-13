@@ -1,5 +1,6 @@
 /* Location: app/cup/server/actions/submit-cup-team.action.test.ts */
 
+import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { CACHE_KEYS } from '../../../_shared/lib/cache/cache-config';
@@ -67,7 +68,31 @@ const CUP_TAB = [
     ],
 ];
 
-const { handlers, store } = sheetHandlers({ CupConfig: CUP_CONFIG_TAB, Cup: CUP_TAB });
+const USER_TEAMS_TAB = [
+    ['User ID', 'User Name', 'Team Name', 'Division ID', 'Last Updated'],
+    ['ann', 'Ann', 'Ann FC', 'premierLeague', '2026-08-01'],
+    ['bob', 'Bob', 'Bob FC', 'premierLeague', '2026-08-01'],
+    ['cat', 'Cat', 'Cat FC', 'greatScott', '2026-08-01'],
+];
+
+const DIVISIONS_TAB = [
+    ['id', 'spreadsheetKey', 'label', 'order', 'url', 'promotion', 'relegation', 'cup'],
+    ['premierLeague', 'premierLeague', 'Premier League', 1, 'premier-league', 'FALSE', 'TRUE', 'TRUE'],
+    ['greatScott', 'greatScott', 'Great Scott', 2, 'great-scott', 'FALSE', 'FALSE', 'FALSE'],
+];
+
+const CUP_BRACKET_TAB = [
+    ['Stage', 'Tie', 'Home', 'Away', 'HomeAggregate', 'AwayAggregate', 'Winner', 'Gameweek'],
+    ['r16', '0', 'ann', 'dee', '', '', '', ''],
+];
+
+const { handlers, store } = sheetHandlers({
+    CupConfig: CUP_CONFIG_TAB,
+    Cup: CUP_TAB,
+    CupBracket: CUP_BRACKET_TAB,
+    UserTeams: USER_TEAMS_TAB,
+    Divisions: DIVISIONS_TAB,
+});
 const server = setupServer(googleAuthHandler, ...handlers);
 
 const SQUAD = [101, 102, 103, 104];
@@ -78,8 +103,8 @@ const seed = (window: { start: string; end: string }) =>
         gameweek(1),
         gameweek(2),
         gameweek(3, window),
-        gameweek(4),
-        gameweek(5),
+        gameweek(4, OPEN),
+        gameweek(5, OPEN),
     ]);
 
 /** Submitting reaches Firestore if it gets far enough; surface that as an error string. */
@@ -133,7 +158,7 @@ describe('handleCupSubmission — the submission window', () => {
     });
 });
 
-describe('handleCupSubmission — the checks that already existed', () => {
+describe('handleCupSubmission — eligibility and knockout guards', () => {
     it('rejects a gameweek that is not part of the cup', async () => {
         await seed(OPEN);
 
@@ -150,6 +175,24 @@ describe('handleCupSubmission — the checks that already existed', () => {
 
         expect(result.success).toBe(false);
         expect(result.error).toMatch(/missing/i);
+    });
+
+    it('refuses a manager from a division excluded from the cup', async () => {
+        await seed(OPEN);
+
+        const result = await submit({ manager: 'cat', division: 'greatScott' });
+
+        expect(result.success).toBe(false);
+        expect(result.error).toMatch(/not entered in the cup/i);
+    });
+
+    it('refuses an eliminated manager submitting for a knockout round', async () => {
+        await seed(OPEN);
+
+        const result = await submit({ manager: 'bob', gameweek: 4 }); // R16: only ann vs dee
+
+        expect(result.success).toBe(false);
+        expect(result.error).toMatch(/not in the round of 16 draw/i);
     });
 });
 
@@ -188,5 +231,57 @@ describe('handleCupSubmission — the fallback squad', () => {
 
         expect(result.success).toBe(true);
         expect(store.values('Cup').some((row) => row.includes('101,102,103,104'))).toBe(true);
+    });
+
+    it('accepts a legitimate R16 participant and overrides a spoofed client division with the manager’s real division', async () => {
+        await seed(OPEN);
+        const slot = (playerCode: number, playerPosition: string) => ({
+            player: { playerCode, playerName: `Player ${playerCode}`, playerPosition },
+        });
+        await createDivisionTeamsDocument({
+            divisionId: 'premierLeague',
+            gameweek: 4,
+            lastUpdated: '2026-01-01T00:00:00.000Z',
+            teams: {
+                ann: {
+                    roster: {
+                        gk_0: slot(101, 'gk'),
+                        cb_0: slot(102, 'cb'),
+                        fb_0: slot(103, 'fb'),
+                        mid_0: slot(104, 'mid'),
+                    },
+                },
+            } as unknown as RosterByManagerId,
+            metadata: {
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+                pointsLastUpdated: null,
+                pointsLastGameweek: null,
+            },
+        } as DivisionTeamsDocument);
+
+        const result = await submit({ manager: 'ann', division: 'championship', gameweek: 4 });
+
+        expect(result.success).toBe(true);
+        const rows = store.values('Cup');
+        expect(rows).toHaveLength(2);
+        expect(rows[1]?.[2]).toBe('ann');
+        expect(rows[1]?.[3]).toBe('premierLeague');
+        expect(rows[1]?.[5]).toBe('r16');
+    });
+
+    it('surfaces CupBracket read failures on knockout rounds instead of silently treating the bracket as empty', async () => {
+        await seed(OPEN);
+        server.use(
+            http.get('https://sheets.googleapis.com/v4/spreadsheets/:id/values/:range', ({ params }) => {
+                if (!String(params.range).includes('CupBracket')) return;
+                return HttpResponse.json({ error: { code: 403, message: 'denied' } }, { status: 403 });
+            }),
+        );
+
+        const result = await submit({ manager: 'ann', gameweek: 4 });
+        expect(result.success).toBe(false);
+        expect(result.error).toMatch(/failed to read cup bracket/i);
+        expect(store.values('Cup')).toHaveLength(1);
     });
 });

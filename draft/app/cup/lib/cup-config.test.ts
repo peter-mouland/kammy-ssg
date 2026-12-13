@@ -6,7 +6,9 @@ import {
     getGameweekForStage,
     getOtherLegGameweek,
     getRoundForGameweek,
+    parseAndValidateCupConfigForm,
     parseCupConfig,
+    parseStrictGameweekList,
     resolveCupRounds,
     serializeCupConfig,
 } from './cup-config';
@@ -86,6 +88,45 @@ describe('getOtherLegGameweek', () => {
         expect(
             getOtherLegGameweek(CONFIG, { stage: 'final', leg: 1, gameweek: 33, playersRequired: 6, twoLegged: false }),
         ).toBeNull();
+    });
+});
+
+describe('parseStrictGameweekList and parseAndValidateCupConfigForm', () => {
+    it('rejects non-digit tokens, empty tokens, and non-positive numbers', () => {
+        expect(parseStrictGameweekList('3, 4')).toEqual([3, 4]);
+        expect(parseStrictGameweekList('3, foo, 4')).toBeNull();
+        expect(parseStrictGameweekList('5a, 6')).toBeNull();
+        expect(parseStrictGameweekList('3,,4')).toBeNull();
+        expect(parseStrictGameweekList('0, 1')).toBeNull();
+        expect(parseStrictGameweekList('-2, 3')).toBeNull();
+        expect(parseStrictGameweekList('')).toBeNull();
+    });
+
+    it('validates complete distinct gameweek configs and rejects invalid fields', () => {
+        const valid = parseAndValidateCupConfigForm({
+            league: '1, 2, 3',
+            r16: '4, 5',
+            qf: '6, 7',
+            sf: '8, 9',
+            final: '10',
+        });
+        expect(valid).toEqual({
+            valid: true,
+            gameweeks: { league: [1, 2, 3], r16: [4, 5], qf: [6, 7], sf: [8, 9], final: 10 },
+        });
+
+        expect(
+            parseAndValidateCupConfigForm({ league: '3, foo, 4', r16: '5,6', qf: '7,8', sf: '9,10', final: '11' }),
+        ).toMatchObject({ valid: false });
+        expect(
+            parseAndValidateCupConfigForm({ league: '3,4', r16: '5a,6', qf: '7,8', sf: '9,10', final: '11' }),
+        ).toMatchObject({ valid: false });
+        expect(
+            parseAndValidateCupConfigForm({ league: '3,4', r16: '5,6', qf: '7,8', sf: '9,10', final: '0' }),
+        ).toMatchObject({ valid: false });
+        expect(
+            parseAndValidateCupConfigForm({ league: '3,4', r16: '4,6', qf: '7,8', sf: '9,10', final: '11' }),
+        ).toMatchObject({ valid: false });
     });
 });
 

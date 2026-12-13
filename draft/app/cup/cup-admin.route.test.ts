@@ -204,3 +204,161 @@ describe('cup admin league generation', () => {
         expect(result.error).toMatch(/can no longer be regenerated/i);
     });
 });
+
+describe('cup admin config validation and draw safety', () => {
+    it('rejects malformed or duplicate gameweeks on setConfig without overwriting CupConfig', async () => {
+        const before = store.values('CupConfig').map((row) => [...row]);
+
+        const missingLeg = await post({
+            actionType: 'setConfig',
+            season: '2526',
+            league: '3,4',
+            r16: '5',
+            qf: '7,8',
+            sf: '9,10',
+            final: '11',
+        });
+        expect(missingLeg.success).toBe(false);
+        expect(missingLeg.error).toMatch(/Round of 16.*two valid gameweeks/i);
+
+        const duplicateGw = await post({
+            actionType: 'setConfig',
+            season: '2526',
+            league: '3,4',
+            r16: '4,6',
+            qf: '7,8',
+            sf: '9,10',
+            final: '11',
+        });
+        expect(duplicateGw.success).toBe(false);
+        expect(duplicateGw.error).toMatch(/distinct gameweek/i);
+
+        const nonNumericToken = await post({
+            actionType: 'setConfig',
+            season: '2526',
+            league: '3, foo, 4',
+            r16: '5,6',
+            qf: '7,8',
+            sf: '9,10',
+            final: '11',
+        });
+        expect(nonNumericToken.success).toBe(false);
+
+        const trailingAlpha = await post({
+            actionType: 'setConfig',
+            season: '2526',
+            league: '3,4',
+            r16: '5a,6',
+            qf: '7,8',
+            sf: '9,10',
+            final: '11',
+        });
+        expect(trailingAlpha.success).toBe(false);
+
+        const zeroFinal = await post({
+            actionType: 'setConfig',
+            season: '2526',
+            league: '3,4',
+            r16: '5,6',
+            qf: '7,8',
+            sf: '9,10',
+            final: '0',
+        });
+        expect(zeroFinal.success).toBe(false);
+        expect(store.values('CupConfig')).toEqual(before);
+    });
+
+    it('refuses generateDraw once knockout results have been recorded', async () => {
+        store.append('CupBracket', [['r16', '0', 'ann', 'bob', '12', '8', 'ann']]);
+
+        const result = await post({ actionType: 'generateDraw' });
+
+        expect(result.success).toBe(false);
+        expect(result.error).toMatch(/once knockout results have been recorded/i);
+    });
+
+    it('aborts generateDraw and leaves CupBracket untouched if reading CupBracket fails', async () => {
+        store.append('CupBracket', [['r16', '0', 'ann', 'bob', '12', '8', 'ann']]);
+        store.append('Cup', [
+            ['Y', '2026-08-15T12:00:00Z', 'ann', 'premierLeague', '3', 'league', '1', '101', 'FALSE', ''],
+            ['Y', '2026-08-15T12:00:00Z', 'bob', 'premierLeague', '3', 'league', '1', '102', 'FALSE', ''],
+        ]);
+        const bracketBefore = store.values('CupBracket').map((row) => [...row]);
+
+        server.use(
+            http.get('https://sheets.googleapis.com/v4/spreadsheets/:id/values/:range', ({ params }) => {
+                if (!String(params.range).includes('CupBracket')) return;
+                return HttpResponse.json({ error: { code: 403, message: 'denied' } }, { status: 403 });
+            }),
+        );
+
+        const result = await post({ actionType: 'generateDraw' });
+
+        expect(result.success).toBe(false);
+        expect(store.values('CupBracket')).toEqual(bracketBefore);
+    });
+
+    it('generates an R16 draw on an empty bracket and excludes non-cup divisions from loader and draw', async () => {
+        store.append('Divisions', [
+            ['greatScott', 'greatScott', 'Great Scott', 2, 'great-scott', 'FALSE', 'FALSE', 'FALSE'],
+        ]);
+        store.append('UserTeams', [['eve', 'Eve', 'Eve FC', 'greatScott', '2026-08-01']]);
+        store.update('player-gw-points', 1, [
+            ['playerCode', 'gw-3'],
+            ['101', '10'],
+            ['102', '8'],
+            ['103', '99'],
+        ]);
+        store.append('Cup', [
+            ['Y', '2026-08-15T12:00:00Z', 'ann', 'premierLeague', '3', 'league', '1', '101', 'FALSE', ''],
+            ['Y', '2026-08-15T12:00:00Z', 'bob', 'premierLeague', '3', 'league', '1', '102', 'FALSE', ''],
+            ['Y', '2026-08-15T12:00:00Z', 'eve', 'greatScott', '3', 'league', '1', '103', 'FALSE', ''],
+        ]);
+
+        const loaded = (await route.loader({} as Parameters<typeof route.loader>[0])) as {
+            data: { qualifiers: { manager: string }[] };
+        };
+        expect(loaded.data.qualifiers.map((q) => q.manager)).toEqual(['ann', 'bob']);
+
+        const drawResult = await post({ actionType: 'generateDraw' });
+        expect(drawResult.success).toBe(true);
+        const bracketRows = store.values('CupBracket').slice(1);
+        expect(bracketRows).toHaveLength(1);
+        expect(bracketRows.flat()).not.toContain('eve');
+    });
+
+    it('leaves qualifiers empty and sets divisionsError when Divisions sheet fails in loader', async () => {
+        store.append('Cup', [
+            ['Y', '2026-08-15T12:00:00Z', 'ann', 'premierLeague', '3', 'league', '1', '101', 'FALSE', ''],
+        ]);
+        server.use(
+            http.get('https://sheets.googleapis.com/v4/spreadsheets/:id/values/:range', ({ params }) => {
+                if (!String(params.range).includes('Divisions')) return;
+                return HttpResponse.json({ error: { code: 403, message: 'denied' } }, { status: 403 });
+            }),
+        );
+
+        const loaded = (await route.loader({} as Parameters<typeof route.loader>[0])) as {
+            data: { qualifiers: { manager: string }[]; managerCount: number; divisionsError?: boolean };
+        };
+        expect(loaded.data.divisionsError).toBe(true);
+        expect(loaded.data.managerCount).toBe(0);
+        expect(loaded.data.qualifiers).toEqual([]);
+    });
+
+    it('includes open play-off gameweeks sorted in admin gameweekOptions', async () => {
+        store.append('CupBracket', [
+            ['playoff', '0', 'ann', 'bob', '', '', '', '12'],
+            ['playoff', '1', 'cat', 'dee', '10', '5', 'cat', '13'],
+        ]);
+
+        const loaded = (await route.loader({} as Parameters<typeof route.loader>[0])) as {
+            data: { gameweekOptions: { gameweek: number; label: string }[] };
+        };
+
+        expect(loaded.data.gameweekOptions.some((o) => o.gameweek === 12 && o.label.includes('Play-off'))).toBe(true);
+        expect(loaded.data.gameweekOptions.some((o) => o.gameweek === 13)).toBe(false);
+        const gws = loaded.data.gameweekOptions.map((o) => o.gameweek);
+        expect(gws).toEqual([...gws].sort((a, b) => a - b));
+    });
+});

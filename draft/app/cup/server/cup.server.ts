@@ -4,7 +4,7 @@
 import { now as clockNow } from '../../_shared/lib/clock';
 import type { GameWeekData } from '../../_shared/lib/fpl/fpl-types';
 import type { ManagerId, UserTeamsSheetData } from '../../_shared/types/league-types';
-import { gameweekOptionLabel, getRoundForGameweek, resolveCupRounds } from '../lib/cup-config';
+import { buildGameweekOptions, getRoundForGameweek } from '../lib/cup-config';
 import { isDeadlinePassed, isSubmissionOpen } from '../lib/cup-deadlines';
 import type { CupFixture } from '../lib/cup-fixtures';
 import { buildLeagueTables } from '../lib/cup-leagues';
@@ -19,32 +19,8 @@ import { getCupSquad } from '../lib/cup-squad';
 import { computeLeagueStandings, getQualifiers, type ScoredSubmission } from '../lib/cup-standings';
 import { findCountingSubmission, findUsedPlayers, latestCountingSubmissions } from '../lib/cup-submission';
 import { getTeamVisibility } from '../lib/cup-visibility';
-import type {
-    CupGameweekOption,
-    CupOverviewRow,
-    CupPageData,
-    CupQualifier,
-    CupSubmitPageData,
-} from '../types/cup-page-types';
+import type { CupOverviewRow, CupPageData, CupQualifier, CupSubmitPageData } from '../types/cup-page-types';
 import type { CupConfig, CupRound, ProcessedCupSheetData } from '../types/cup-types';
-
-/**
- * Combine configured cup rounds and extra (play-off) rounds into deduplicated
- * selector options sorted ascending by gameweek. Configured rounds win if an
- * extra round shares the same gameweek.
- */
-function buildGameweekOptions(cupConfig: CupConfig, extraRounds: CupRound[]): CupGameweekOption[] {
-    const byGameweek = new Map<number, CupGameweekOption>();
-    for (const round of resolveCupRounds(cupConfig)) {
-        byGameweek.set(round.gameweek, { gameweek: round.gameweek, label: gameweekOptionLabel(round) });
-    }
-    for (const round of extraRounds) {
-        if (!byGameweek.has(round.gameweek)) {
-            byGameweek.set(round.gameweek, { gameweek: round.gameweek, label: gameweekOptionLabel(round) });
-        }
-    }
-    return [...byGameweek.values()].sort((a, b) => a.gameweek - b.gameweek);
-}
 
 /**
  * Build the cross-division cup overview for the current gameweek's round: every

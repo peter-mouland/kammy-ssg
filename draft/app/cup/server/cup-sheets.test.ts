@@ -240,7 +240,13 @@ describe('writing the cup config and bracket', () => {
 
     it('clears stale trailing rows when overwriting a longer config with a shorter one', async () => {
         const { handlers, store } = sheetHandlers({
-            CupConfig: [...CUP_CONFIG_TAB, ['leagues', 'ann,bob'], ['extra', 'stale']],
+            CupConfig: [
+                ...CUP_CONFIG_TAB,
+                ['leagueSize', '4'],
+                ['leagues', 'ann,bob'],
+                ['extra1', 'stale'],
+                ['extra2', 'stale'],
+            ],
         });
         server.use(...handlers);
 
@@ -253,7 +259,7 @@ describe('writing the cup config and bracket', () => {
             final: 10,
         });
 
-        expect(store.values('CupConfig')).toEqual(CUP_CONFIG_TAB);
+        expect(store.values('CupConfig')).toEqual([...CUP_CONFIG_TAB, ['leagueSize', '0'], ['leagues', '']]);
         dataCache.clear();
         expect(await sheets.readCupConfig()).toEqual({
             season: '2526',
@@ -262,6 +268,8 @@ describe('writing the cup config and bracket', () => {
             qf: [6, 7],
             sf: [8, 9],
             final: 10,
+            leagueSize: 0,
+            leagues: [],
         });
     });
 
