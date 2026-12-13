@@ -6,7 +6,7 @@ import type { ManagerId } from '../../../_shared/types/league-types';
 import { getGameweekForStage } from '../../lib/cup-config';
 import { isDeadlinePassed } from '../../lib/cup-deadlines';
 import { isKnockoutStage, KNOCKOUT_STAGES } from '../../lib/cup-rules';
-import { buildGameweekPointsMap, scoreSubmission } from '../../lib/cup-scoring';
+import { buildGameweekPointsMap, hasGameweekPoints, scoreSubmission } from '../../lib/cup-scoring';
 import { findLatestScorableSubmission } from '../../lib/cup-submission';
 import { decideTiebreak, resolveTie } from '../../lib/knockout';
 import type { CupMatchup, CupStageId } from '../../types/cup-types';
@@ -26,9 +26,10 @@ export interface ResolveTieResult {
  * recorded with its aggregates but no winner: per 4.8 it needs a play-off,
  * never an arbitrary decision.
  *
- * Ties with a leg still open or a side missing are refused rather than scored
- * at zero — run autopicks first, then resolve. Resolution recomputes from the
- * latest submissions, so re-running after a correction is safe.
+ * Ties with a leg still open, unprocessed points, or a side missing are refused
+ * rather than scored at zero — process points and run autopicks first, then
+ * resolve. Resolution recomputes from the latest submissions, so re-running
+ * after a correction is safe.
  */
 export async function resolveTieAction(input: { stage: string; tie: number }): Promise<ResolveTieResult> {
     const { stage, tie } = input;
@@ -97,6 +98,15 @@ export async function resolveTieAction(input: { stage: string; tie: number }): P
     });
     if (!legsDone) {
         return { success: false, error: 'The gameweek must finish before this tie can be resolved.' };
+    }
+    // FPL marking a gameweek finished proves the matches were played, not that
+    // admin has processed our player-gw-points sheet yet (#204).
+    const missingPointsGw = legs.find((gameweek) => !hasGameweekPoints(pointsRows, gameweek));
+    if (missingPointsGw !== undefined) {
+        return {
+            success: false,
+            error: `GW${missingPointsGw}'s points haven't been processed yet. Process gameweek points first, then resolve.`,
+        };
     }
     const pointsByLeg = new Map<number, Map<number, number>>();
     for (const gameweek of legs) {

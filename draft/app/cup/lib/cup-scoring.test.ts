@@ -1,7 +1,7 @@
 /* Location: app/cup/lib/cup-scoring.test.ts */
 
 import { describe, expect, it } from 'vitest';
-import { buildGameweekPointsMap, type PlayerPointsRow, scoreSubmission } from './cup-scoring';
+import { buildGameweekPointsMap, hasGameweekPoints, type PlayerPointsRow, scoreSubmission } from './cup-scoring';
 
 const ROWS: PlayerPointsRow[] = [
     { playerCode: 10, 'gw-24': 6, 'gw-25': 2 },
@@ -19,6 +19,22 @@ describe('buildGameweekPointsMap', () => {
     it('sums the double-gameweek second value', () => {
         const map = buildGameweekPointsMap(ROWS, 24);
         expect(map.get(11)).toBe(7); // 4 + 3
+    });
+});
+
+describe('hasGameweekPoints', () => {
+    it('returns false for empty rows, missing columns, blank strings, whitespace, and non-numeric cells', () => {
+        expect(hasGameweekPoints([], 24)).toBe(false);
+        expect(hasGameweekPoints(ROWS, 26)).toBe(false);
+        expect(hasGameweekPoints([{ playerCode: 10, 'gw-26': '' }], 26)).toBe(false);
+        expect(hasGameweekPoints([{ playerCode: 10, 'gw-26': '   ' }], 26)).toBe(false);
+        expect(hasGameweekPoints([{ playerCode: 10, 'gw-26': '-' }], 26)).toBe(false);
+    });
+
+    it('returns true for legitimate zero scores (number 0 or string "0") and double-gameweek -b columns', () => {
+        expect(hasGameweekPoints([{ playerCode: 10, 'gw-26': 0 }], 26)).toBe(true);
+        expect(hasGameweekPoints([{ playerCode: 10, 'gw-26': '0' }], 26)).toBe(true);
+        expect(hasGameweekPoints([{ playerCode: 10, 'gw-26-b': '2' }], 26)).toBe(true);
     });
 });
 

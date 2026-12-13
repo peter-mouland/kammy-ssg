@@ -36,6 +36,26 @@ export function buildGameweekPointsMap(rows: PlayerPointsRow[], gameweek: number
     return map;
 }
 
+function isNumericPointValue(value: string | number | undefined): boolean {
+    if (typeof value === 'number') return Number.isFinite(value);
+    if (typeof value === 'string') {
+        const trimmed = value.trim();
+        return trimmed !== '' && Number.isFinite(Number(trimmed));
+    }
+    return false;
+}
+
+/**
+ * Whether `player-gw-points` contains processed scores for this gameweek.
+ * Used by tie resolution (#204): FPL marking a gameweek finished proves the
+ * matches were played, not that our points sheet has been generated yet.
+ */
+export function hasGameweekPoints(rows: PlayerPointsRow[], gameweek: number): boolean {
+    const base = `gw-${gameweek}`;
+    const second = `gw-${gameweek}-b`;
+    return rows.some((row) => isNumericPointValue(row[base]) || isNumericPointValue(row[second]));
+}
+
 /** Total points for a submission = sum of its players' league points that gameweek. */
 export function scoreSubmission(players: number[], pointsByCode: Map<number, number>): number {
     return players.reduce((total, code) => total + (pointsByCode.get(code) ?? 0), 0);

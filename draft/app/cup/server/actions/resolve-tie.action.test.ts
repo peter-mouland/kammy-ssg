@@ -155,6 +155,72 @@ afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
 describe('resolveTieAction', () => {
+    it('refuses to resolve when FPL finished a leg but our gameweek points are not processed yet (#204)', async () => {
+        // GW3 has points processed; GW4 does not exist on player-gw-points yet.
+        server.use(
+            sheetValuesHandler({
+                CupConfig: CUP_CONFIG_TAB,
+                Cup: CUP_TAB,
+                CupBracket: CUP_BRACKET_TAB,
+                'player-gw-points': [
+                    ['playerCode', 'webName', 'position', 'teamName', 'gw-3'],
+                    ['101', 'A', 'mid', 'LIV', '5'],
+                ],
+            }),
+        );
+        const sent = captureWrite();
+
+        const result = await resolveTieAction({ stage: 'r16', tie: 0 });
+
+        expect(result.success).toBe(false);
+        expect(result.error).toMatch(/GW4.*points haven't been processed yet/i);
+        expect(sent).toHaveLength(0);
+    });
+
+    it('refuses when the gw-4 header exists but every cell in that column is blank (#204)', async () => {
+        server.use(
+            sheetValuesHandler({
+                CupConfig: CUP_CONFIG_TAB,
+                Cup: CUP_TAB,
+                CupBracket: CUP_BRACKET_TAB,
+                'player-gw-points': [
+                    ['playerCode', 'webName', 'position', 'teamName', 'gw-3', 'gw-4'],
+                    ['101', 'A', 'mid', 'LIV', '5', ''],
+                ],
+            }),
+        );
+        const sent = captureWrite();
+
+        const result = await resolveTieAction({ stage: 'r16', tie: 0 });
+
+        expect(result.success).toBe(false);
+        expect(result.error).toMatch(/GW4.*points haven't been processed yet/i);
+        expect(sent).toHaveLength(0);
+    });
+
+    it('still resolves when a processed leg legitimately scores all zeros (#204)', async () => {
+        server.use(
+            sheetValuesHandler({
+                CupConfig: CUP_CONFIG_TAB,
+                Cup: CUP_TAB,
+                CupBracket: CUP_BRACKET_TAB,
+                'player-gw-points': [
+                    ['playerCode', 'webName', 'position', 'teamName', 'gw-3', 'gw-4'],
+                    ['201', 'E', 'mid', 'LIV', '9', '0'],
+                    ['202', 'F', 'mid', 'LIV', '0', '0'],
+                    ['203', 'G', 'mid', 'ARS', '1', '0'],
+                    ['204', 'H', 'mid', 'ARS', '0', '0'],
+                ],
+            }),
+        );
+        const sent = captureWrite();
+
+        const result = await resolveTieAction({ stage: 'r16', tie: 1 });
+
+        expect(result.success).toBe(true);
+        expect(sent).toHaveLength(1);
+    });
+
     it('resolves a level aggregate on the first-entered players (rule 4.8)', async () => {
         const sent = captureWrite();
 
