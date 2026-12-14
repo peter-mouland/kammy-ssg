@@ -239,7 +239,7 @@ export const AllTeamsTable: React.FC<AllTeamsTableProps> = ({
             align: 'center',
             render: (points, _team) => {
                 return (
-                    <span className={`${styles.points} ${points === 0 ? styles.negative : styles.positive}`}>
+                    <span className={`${styles.points} ${points > 0 ? styles.positive : styles.negative}`}>
                         {formatPointsDisplay(points)}
                     </span>
                 );
