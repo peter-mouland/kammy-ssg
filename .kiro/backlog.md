@@ -314,7 +314,7 @@ The real DDD work. Large, but correct — and it is what unblocks route-loader t
   **A fake ratchet win, caught and reverted.** Adding `biome-ignore-all lint/style/useNamingConvention` to the new `player-types.ts` dropped lint warnings 266 → 262, and `yarn ratchet` invited me to bank it. It was not a fix: `scoring-types.ts` had no such suppression, so `EnhancedPlayerData`'s four snake_case FPL field names were *counted* in the 266 baseline, and the ignore simply erased them. Removed, and the count is honestly back at 266. `squad-types.ts` keeps its suppression because those slot keys came from `team-types.ts`, which already had a file-level ignore — those were never in the count.
 
 - [ ] **P2.2 — Split `team-types.ts` three ways**
-  It currently does three jobs: domain entities, page view-models (`TeamViewData`), and React component props (`FormationDisplayProps`, `PositionSlotCardProps`, `TeamStatsProps`, `ContributingStatsProps`). That is why every domain has to import it.
+  It currently does three jobs: domain entities, page view-models (`TeamViewData`), and React component props (`FormationDisplayProps`, `PositionSlotCardProps`). That is why every domain has to import it.
   Kernel types → `_shared/types/` (P2.1). View-models → `teams/types/team-view-types.ts`. Component props → next to their components.
   *Acceptance:* `teams/types/team-types.ts` contains only teams-domain entities; the 28 `transfers → teams` and 13 `admin → teams` import edges mostly resolve to kernel imports.
 

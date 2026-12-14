@@ -197,6 +197,9 @@
     --position-slot-padding: var(--spacing-2);
     --position-slot-margin: var(--spacing-1);
 
+    /* Layout widths */
+    --layout-pitch-max-width: 768px; /* single-column pages built around the pitch (My Team, TOTW) */
+
     /* Breakpoints (for CSS reference) */
     --breakpoint-sm: 640px;
     --breakpoint-md: 768px;

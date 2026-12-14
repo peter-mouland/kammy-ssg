@@ -190,14 +190,14 @@ All 13 want `Render`: they are reused, so one break is many breaks. None has any
 
 ## Domain components
 
-86 files, 1 tested. Enumerating all of them would make this document unreadable, so per domain with the
+84 files, 1 tested. Enumerating all of them would make this document unreadable, so per domain with the
 highest-risk names called out. `Render` wanted = components with real state or conditional display, not
 pure layout wrappers.
 
 | Domain | Files | Render wanted | Highest risk |
 |---|---|---|---|
 | `admin` | 24 | 6 | `sections/*` — every destructive admin action lives here |
-| `teams` | 13 | 6 | `football-pitch`, `position-slot-card`, `player-card`, `team-stats` |
+| `teams` | 11 | 5 | `football-pitch`, `position-slot-card`, `player-card` |
 | `draft` | 9 | 4 | `draft-board`, `draft-players`, `connection-status` |
 | `transfers` | 8 | 5 | `transfer-form`, `player-in-selector`, `player-out-selector` (all date-dependent) |
 | `players` | 6 | 3 | `player-gameweek-table` ● (the only tested component), `player-stats-table` |
