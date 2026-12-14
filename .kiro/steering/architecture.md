@@ -218,7 +218,7 @@ Example rules:
 - Appearance: 1pt (<45 min), 3pts (45+ min)
 - Assists: 3pts (all positions)
 - Yellow card: -1pt | Red card: -3 to -5pts depending on position
-- Defensive contribution (BPS threshold): 1–2pts for defensive positions
+- Defensive contribution: every 10 in a match = 1pt (CB/FB), every 12 = 2pts (MID); 24 DCs = 2pts or 4pts
 
 ---
 

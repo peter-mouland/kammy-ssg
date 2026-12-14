@@ -17,9 +17,9 @@ import { convertToPlayerGameweekStats } from './data-conversion';
 // ---------------------------------------------------------------------------
 
 // We compute CBIT/CBIRT ourselves from the raw components and key the metric off OUR
-// custom position: defenders (cb/fb) use CBIT (10+ = +1, recoveries excluded);
-// midfielders (mid) use CBIRT (12+ = +2, recoveries included). This must NOT rely on
-// FPL's aggregate, which bakes in FPL's own position.
+// custom position: defenders (cb/fb) use CBIT (every 10 in a match = +1, recoveries
+// excluded); midfielders (mid) use CBIRT (every 12 in a match = +2, recoveries
+// included). This must NOT rely on FPL's aggregate, which bakes in FPL's own position.
 const raw = (clearancesBlocksInterceptions: number, tackles: number, recoveries: number) => ({
     clearancesBlocksInterceptions,
     tackles,
@@ -64,6 +64,31 @@ describe('calculateDefensiveContribution', () => {
         expect(calculateDefensiveContribution(raw(20, 20, 20), 'gk')).toBe(0);
         expect(calculateDefensiveContribution(raw(20, 20, 20), 'wa')).toBe(0);
         expect(calculateDefensiveContribution(raw(20, 20, 20), 'ca')).toBe(0);
+    });
+});
+
+// The rule book: "Every 10 Defensive Contributions in a match +1 (e.g. 24 DCs = 2pts)"
+// for CB and FB, and "Every 12 ... +2 (e.g. 24 DCs = 4pts)" for MID. Points repeat for
+// each full multiple, not just once at the first.
+describe('defensive contribution scores for every multiple in a match', () => {
+    it('gives a defender +1 for every 10 (the rule book example: 24 = 2pts)', () => {
+        expect(calculateDefensiveContribution(raw(14, 10, 0), 'cb')).toBe(2); // 24
+        expect(calculateDefensiveContribution(raw(14, 10, 0), 'fb')).toBe(2); // 24
+        expect(calculateDefensiveContribution(raw(10, 10, 0), 'cb')).toBe(2); // 20
+        expect(calculateDefensiveContribution(raw(10, 9, 0), 'cb')).toBe(1); // 19
+        expect(calculateDefensiveContribution(raw(20, 10, 0), 'fb')).toBe(3); // 30
+    });
+
+    it('gives a midfielder +2 for every 12 (the rule book example: 24 = 4pts)', () => {
+        expect(calculateDefensiveContribution(raw(10, 8, 6), 'mid')).toBe(4); // 24
+        expect(calculateDefensiveContribution(raw(10, 8, 5), 'mid')).toBe(2); // 23
+        expect(calculateDefensiveContribution(raw(12, 12, 12), 'mid')).toBe(6); // 36
+    });
+
+    // Recoveries still count only for a midfielder, at every multiple.
+    it('only counts recoveries towards a midfielder’s multiples', () => {
+        expect(calculateDefensiveContribution(raw(10, 5, 9), 'cb')).toBe(1); // CBIT 15, recoveries ignored
+        expect(calculateDefensiveContribution(raw(10, 5, 9), 'mid')).toBe(4); // CBIRT 24
     });
 });
 
@@ -405,5 +430,62 @@ describe('the breakdown shown on a player page', () => {
 
         expect(breakdown.goals.stat).toBe(1);
         expect(breakdown.assists.stat).toBe(1);
+    });
+});
+
+describe('defensive contribution across a gameweek', () => {
+    // "In a match": each match is measured on its own, so a double gameweek can earn
+    // twice, but two quiet matches never add up to a multiple.
+    it('scores each match of a double gameweek separately', () => {
+        const tenEach = { minutes: 90, clearances_blocks_interceptions: 6, tackles: 4 };
+        const sixEach = { minutes: 90, clearances_blocks_interceptions: 3, tackles: 3 };
+
+        expect(pointsFor('cb', tenEach, tenEach).defensiveContribution).toBe(2);
+        expect(pointsFor('cb', sixEach, sixEach).defensiveContribution).toBe(0);
+    });
+});
+
+describe('the defensive contribution row of the breakdown', () => {
+    // FPL's own `defensive_contribution` is set to something different on purpose: it
+    // follows FPL's position, so the row must ignore it and show what we scored.
+    const BIG_GAME = { minutes: 90, clearances_blocks_interceptions: 14, tackles: 10, defensive_contribution: 99 };
+    const DECENT_GAME = { minutes: 90, clearances_blocks_interceptions: 7, tackles: 5, defensive_contribution: 99 };
+    const QUIET_GAME = { minutes: 90, clearances_blocks_interceptions: 2, tackles: 1, defensive_contribution: 99 };
+
+    const breakdownFor = (position: CustomPosition, ...matches: Partial<FplPlayerGameweekData>[]) => {
+        const stats = matches.map((m) => convertToPlayerGameweekStats(playedMatch(m)));
+        const season = calculateSeasonPoints(stats, position);
+        return { season, row: getFullBreakdown(stats, position, season).defensiveContribution };
+    };
+
+    it('shows our own count of defensive actions, not FPL’s', () => {
+        const { row } = breakdownFor('cb', BIG_GAME, DECENT_GAME, QUIET_GAME);
+
+        expect(row.stat).toBe(24 + 12 + 3);
+    });
+
+    it('counts recoveries in a midfielder’s total', () => {
+        const { row } = breakdownFor('mid', { ...QUIET_GAME, recoveries: 9 });
+
+        expect(row.stat).toBe(12);
+    });
+
+    it('reports the points it was given', () => {
+        const { season, row } = breakdownFor('cb', BIG_GAME, DECENT_GAME, QUIET_GAME);
+
+        expect(row.points).toBe(3); // 24 = 2, 12 = 1, 3 = 0
+        expect(row.points).toBe(season.points.defensiveContribution);
+    });
+
+    it('explains the points match by match, with the rule', () => {
+        const { row } = breakdownFor('cb', BIG_GAME, DECENT_GAME, QUIET_GAME);
+
+        expect(row.formula).toBe('1 game × 1pt, 1 game × 2pts (every 10 in a match = 1pt)');
+    });
+
+    it('says so when no match reached a multiple', () => {
+        const { row } = breakdownFor('mid', QUIET_GAME);
+
+        expect(row.formula).toBe('No games (every 12 in a match = 2pts)');
     });
 });
