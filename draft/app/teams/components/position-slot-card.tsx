@@ -2,12 +2,9 @@
 import type React from 'react';
 import { Link } from 'react-router';
 import { PlayerSummaryPoints } from '../../_shared/components/player';
+import { formatPointsDisplay } from '../../scoring';
 import type { PositionSlotCardProps } from '../types/team-types';
 import styles from './position-slot-card.module.css';
-
-const formatPoints = (points: number) => {
-    return points < 0 ? `-${points}` : points.toString();
-};
 
 export const PositionSlotCard: React.FC<PositionSlotCardProps> = ({
     positionSlot,
@@ -29,7 +26,7 @@ export const PositionSlotCard: React.FC<PositionSlotCardProps> = ({
                 player={player}
                 teamsByCode={teamsByCode}
                 fplPlayersByCode={fplPlayersByCode}
-                points={showPoints && displayPoints ? formatPoints(displayPoints.total) : null}
+                points={showPoints && displayPoints ? formatPointsDisplay(displayPoints.total) : null}
                 onLoanTo={player.onLoanTo || player.onLoanFrom}
             />
         </Link>
