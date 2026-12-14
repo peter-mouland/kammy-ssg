@@ -7,14 +7,14 @@ import type { TeamRoster } from '../../_shared/types/squad-types';
  * Position slot configuration
  */
 const POSITION_SLOT_CONFIG = {
-    gk: { max: 1, displayName: 'Goalkeeper', scoresPoint: true },
-    cb: { max: 2, displayName: 'Centre Back', scoresPoint: true },
-    fb: { max: 2, displayName: 'Full Back', scoresPoint: true },
-    mid: { max: 2, displayName: 'Midfielder', scoresPoint: true },
-    wa: { max: 2, displayName: 'Wide Attacker', scoresPoint: true },
-    ca: { max: 2, displayName: 'Centre Attacker', scoresPoint: true },
-    sub: { max: 1, displayName: 'Substitute', scoresPoint: true },
-    on_loan: { max: 1, displayName: 'On Loan', scoresPoint: false },
+    gk: { max: 1, displayName: 'Goalkeeper' },
+    cb: { max: 2, displayName: 'Centre Back' },
+    fb: { max: 2, displayName: 'Full Back' },
+    mid: { max: 2, displayName: 'Midfielder' },
+    wa: { max: 2, displayName: 'Wide Attacker' },
+    ca: { max: 2, displayName: 'Centre Attacker' },
+    sub: { max: 1, displayName: 'Substitute' },
+    on_loan: { max: 1, displayName: 'On Loan' },
 } as const;
 
 /**
