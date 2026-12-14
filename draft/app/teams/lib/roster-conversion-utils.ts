@@ -1,8 +1,7 @@
 // app/_shared/lib/roster-conversion-utils.ts
 
-import type { PositionSlotKey } from '../../_shared/types/league-types';
 import type { PlayerGameweekStatsData, Points } from '../../_shared/types/performance-types';
-import type { RosterPlayer, TeamPositionSlot, TeamRoster } from '../../_shared/types/squad-types';
+import type { RosterPlayer, TeamRoster } from '../../_shared/types/squad-types';
 import type { LoanStatus } from '../types/team-types';
 import { getNextAvailableSlot, parsePositionSlot } from './position-slot-utils';
 
@@ -81,49 +80,6 @@ export function extractLoanStatus(roster: TeamRoster, currentUserId: string): Lo
     }
 
     return { loanedOut, loanedIn };
-}
-
-/**
- * Calculate total points for roster
- */
-export function calculateRosterTotalPoints(roster: TeamRoster, useSeasonPoints: boolean = true): number {
-    let total = 0;
-
-    for (const positionSlot of Object.values(roster)) {
-        if (positionSlot?.season?.points && positionSlot?.gameweek?.points) {
-            const points = useSeasonPoints ? positionSlot.season.points : positionSlot.gameweek.points;
-            total += points.total;
-        }
-    }
-
-    return total;
-}
-
-/**
- * Get top scorer from roster
- */
-export function getRosterTopScorer(
-    roster: TeamRoster,
-    useSeasonPoints: boolean = true,
-): { slot: PositionSlotKey; player: TeamPositionSlot; points: number } | null {
-    let topScorer: { slot: PositionSlotKey; player: TeamPositionSlot; points: number } | null = null;
-
-    for (const [sotKey, positionSlot] of Object.entries(roster)) {
-        if (!positionSlot.season) {
-            console.log(`🚨 no points for ${sotKey}`);
-        }
-        const points = useSeasonPoints ? positionSlot.season?.points.total : positionSlot.gameweek?.points.total;
-
-        if (!topScorer || points > topScorer.points) {
-            topScorer = {
-                slot: sotKey as PositionSlotKey,
-                player: positionSlot,
-                points,
-            };
-        }
-    }
-
-    return topScorer;
 }
 
 /**

@@ -100,15 +100,3 @@ export function getNextAvailableSlot(
 export function isSlotScoringActive(slotKey: PositionSlotKey): boolean {
     return slotKey !== 'on_loan_0';
 }
-
-export function getScoringSlots(roster: TeamRoster) {
-    return Object.keys(roster)
-        .filter((slotKey) => {
-            const positionSlotKey = slotKey as PositionSlotKey;
-            return POSITION_SLOT_CONFIG[parsePositionSlot(positionSlotKey).position]?.scoresPoint;
-        })
-        .map((slotKey) => {
-            const positionSlotKey = slotKey as PositionSlotKey;
-            return roster[positionSlotKey];
-        });
-}
