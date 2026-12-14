@@ -87,29 +87,6 @@ export interface TeamViewData {
 }
 
 /**
- * Team statistics for performance analysis
- */
-export interface TeamStatsData {
-    gameweek: number;
-    totalPoints: number;
-    gameweekPoints: number;
-    averagePoints: number;
-    topScorer: {
-        slot: PositionSlotKey;
-        player: TeamPositionSlot;
-        points: number;
-    } | null;
-    positionBreakdown: {
-        [position: string]: {
-            points: number;
-            players: number;
-            averagePoints: number;
-        };
-    };
-    contributingStats: ContributingStatsBreakdown;
-}
-
-/**
  * Component props interfaces
  */
 export type StatsViewMode = 'season' | 'gameweek';
@@ -129,46 +106,4 @@ export interface PositionSlotCardProps {
     showPoints?: boolean;
     isHistorical?: boolean;
     viewMode?: StatsViewMode;
-}
-
-export interface TeamStatsProps {
-    teamData: TeamGameweekData;
-    gameweek: number;
-    isCurrentGameweek: boolean;
-    viewMode: StatsViewMode;
-}
-
-export interface ContributingStatsProps {
-    statsBreakdown: ContributingStatsBreakdown;
-    viewMode: StatsViewMode;
-    isExpanded: boolean;
-    onToggleExpanded: () => void;
-}
-
-// app/teams/types/team-types.ts - Add these interfaces to the existing file
-
-/**
- * Contributing stats breakdown for the team
- */
-interface ContributingStatsBreakdown {
-    appearance: ContributingStatItem;
-    goals: ContributingStatItem;
-    assists: ContributingStatItem;
-    cleanSheets: ContributingStatItem;
-    yellowCards: ContributingStatItem;
-    redCards: ContributingStatItem;
-    saves: ContributingStatItem;
-    penaltiesSaved: ContributingStatItem;
-    goalsConceded: ContributingStatItem;
-}
-
-/**
- * Individual contributing stat item
- */
-interface ContributingStatItem {
-    label: string;
-    statValue: number;
-    pointsValue: number;
-    isRelevant: boolean;
-    description: string;
 }
