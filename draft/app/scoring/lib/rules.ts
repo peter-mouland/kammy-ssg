@@ -3,8 +3,12 @@ interface AppearanceRules {
     under45Min: number;
     over45Min: number;
 }
+/**
+ * Defensive contributions score for every full multiple of `every` in a single match:
+ * with `{ every: 10, points: 1 }`, 24 in a match is 2pts and 9 is nothing.
+ */
 interface DefensiveContributionRules {
-    threshold: number;
+    every: number;
     points: number;
 }
 
@@ -77,7 +81,7 @@ export const POSITION_RULES: PositionRules = {
         },
         defensiveContribution: {
             points: 1,
-            threshold: 10,
+            every: 10, // every 10 in a match = 1pt (24 = 2pts)
         },
     },
     cb: {
@@ -93,7 +97,7 @@ export const POSITION_RULES: PositionRules = {
         },
         defensiveContribution: {
             points: 1,
-            threshold: 10,
+            every: 10, // every 10 in a match = 1pt (24 = 2pts)
         },
     },
     mid: {
@@ -108,7 +112,7 @@ export const POSITION_RULES: PositionRules = {
         },
         defensiveContribution: {
             points: 2,
-            threshold: 12,
+            every: 12, // every 12 in a match = 2pts (24 = 4pts)
         },
     },
     wa: {
