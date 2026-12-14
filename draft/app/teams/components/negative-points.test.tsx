@@ -2,7 +2,7 @@
 
 /* Location: app/teams/components/negative-points.test.tsx */
 
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import type React from 'react';
 import { createRoutesStub } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -111,12 +111,12 @@ describe('the All Teams table for a player with negative points', () => {
         availableManagers: [{ id: 'Nick', name: 'Nick', teamName: 'Nick FC' }],
     });
 
-    const pointsCell = async (viewMode: 'gameweek' | 'season') => {
+    const pointsCell = async (viewMode: 'gameweek' | 'season', total = -2) => {
         renderAt(
             <AllTeamsTable
                 teamsByCode={teamsByCode}
                 fplPlayersByCode={fplPlayersByCode}
-                allTeamsData={allTeamsData(-2)}
+                allTeamsData={allTeamsData(total)}
                 gameweek={7}
                 viewMode={viewMode}
             />,
@@ -137,5 +137,34 @@ describe('the All Teams table for a player with negative points', () => {
 
         expect(row.getByText('-2')).toBeDefined();
         expect(row.queryByText('--2')).toBeNull();
+    });
+
+    /** The score in the "GW7" column, found by its header: a 0 score also matches the 0s in the stat cells. */
+    const gameweekScore = async (total: number) => {
+        await pointsCell('gameweek', total);
+        const headers = [...screen.getByRole('table').querySelectorAll('thead th')];
+        const column = headers.findIndex((th) => th.textContent?.includes('GW7'));
+        const row = (await screen.findByText('Saka')).closest('tr') as HTMLElement;
+        return row.children[column].querySelector('span') as HTMLElement;
+    };
+
+    // The colour is the only other thing the cell says about a score. happy-dom does not
+    // apply stylesheets, so this reads the CSS module class that sets the colour.
+    it('colours a negative score as bad, like a zero', async () => {
+        const negative = await gameweekScore(-2);
+        expect(negative.textContent).toBe('-2');
+        expect(negative.className).toMatch(/negative/);
+        cleanup();
+
+        const zero = await gameweekScore(0);
+        expect(zero.textContent).toBe('0');
+        expect(zero.className).toMatch(/negative/);
+    });
+
+    it('colours a positive score as good', async () => {
+        const positive = await gameweekScore(7);
+
+        expect(positive.textContent).toBe('7');
+        expect(positive.className).toMatch(/positive/);
     });
 });
