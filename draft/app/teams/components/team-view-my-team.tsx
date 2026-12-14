@@ -3,7 +3,6 @@ import { useMemo } from 'react';
 import { extractLoanStatus } from '../lib/roster-conversion-utils';
 import { FootballPitch } from './football-pitch';
 import { LoanStatus } from './loan-status';
-import { TeamStats } from './team-stats';
 import styles from './team-view.module.css';
 
 export const MyTeamView = ({ data, viewMode }) => {
@@ -20,7 +19,6 @@ export const MyTeamView = ({ data, viewMode }) => {
 
     return (
         <div className={styles.mainContent}>
-            {/* Left Column: Pitch */}
             <div className={styles.pitchColumn}>
                 <FootballPitch
                     roster={teamData.roster}
@@ -31,23 +29,10 @@ export const MyTeamView = ({ data, viewMode }) => {
                     viewMode={viewMode}
                 />
 
-                <div style={{ display: 'flex', gap: '2rem' }}>
-                    {/* Loan Status */}
-                    <LoanStatus
-                        loanedOut={loanStatus.loanedOut}
-                        loanedIn={loanStatus.loanedIn}
-                        gameweek={selectedGameweek}
-                    />
-                </div>
-            </div>
-
-            {/* Right Column: Stats & Info */}
-            <div className={styles.infoColumn}>
-                <TeamStats
-                    teamData={teamData}
+                <LoanStatus
+                    loanedOut={loanStatus.loanedOut}
+                    loanedIn={loanStatus.loanedIn}
                     gameweek={selectedGameweek}
-                    isCurrentGameweek={isCurrentGameweek}
-                    viewMode={viewMode}
                 />
             </div>
         </div>
