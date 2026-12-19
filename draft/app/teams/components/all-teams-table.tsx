@@ -9,7 +9,7 @@ import type { FplTeam } from '../../_shared/lib/fpl/fpl-types';
 import { fuzzyStringMatch } from '../../_shared/lib/fuzzy-string-match';
 import type { PlayerGameweekStatsData } from '../../_shared/types/performance-types';
 import type { EnhancedPlayerData } from '../../_shared/types/player-types';
-import { isStatRelevant } from '../../scoring';
+import { formatPointsDisplay, isStatRelevant } from '../../scoring';
 import { compareByManagerThenPosition } from '../lib/sorting-utils';
 import type { AllTeamsData, TeamFilters, TeamRowData } from '../types/team-view-types';
 import { AllTeamsFilters } from './all-teams-filters';
@@ -234,13 +234,14 @@ export const AllTeamsTable: React.FC<AllTeamsTableProps> = ({
             key: 'points',
             header: viewMode === 'gameweek' ? `GW${gameweek}` : 'Season',
             sortable: true,
+            // `?? 0` so one stored slot without a total shows 0 rather than throwing in the render.
             accessor: ({ positionSlot }) =>
-                viewMode === 'gameweek' ? positionSlot.gameweek.points.total : positionSlot.season.points.total,
+                (viewMode === 'gameweek' ? positionSlot.gameweek.points.total : positionSlot.season.points.total) ?? 0,
             align: 'center',
             render: (points, _team) => {
                 return (
-                    <span className={`${styles.points} ${points === 0 ? styles.negative : styles.positive}`}>
-                        {points < 0 ? `-${points}` : points}
+                    <span className={`${styles.points} ${points > 0 ? styles.positive : styles.negative}`}>
+                        {formatPointsDisplay(points)}
                     </span>
                 );
             },
@@ -255,7 +256,7 @@ export const AllTeamsTable: React.FC<AllTeamsTableProps> = ({
             render: (stats: PlayerGameweekStatsData, _team) => {
                 return (
                     <span className={`${styles.points} ${stats.appearance === 0 ? styles.negative : styles.positive}`}>
-                        {stats.appearance < 0 ? `-${stats.appearance}` : stats.appearance}
+                        {stats.appearance}
                     </span>
                 );
             },
@@ -273,11 +274,7 @@ export const AllTeamsTable: React.FC<AllTeamsTableProps> = ({
                 viewMode === 'gameweek' ? positionSlot.gameweek.stats : positionSlot.season.stats,
             align: 'center',
             render: (stats: PlayerGameweekStatsData, _team) => {
-                return (
-                    <span className={`${styles.points} ${positiveNegativeStyle(stats.goals)}`}>
-                        {stats.goals < 0 ? `-${stats.goals}` : stats.goals}
-                    </span>
-                );
+                return <span className={`${styles.points} ${positiveNegativeStyle(stats.goals)}`}>{stats.goals}</span>;
             },
         },
         {
@@ -294,9 +291,7 @@ export const AllTeamsTable: React.FC<AllTeamsTableProps> = ({
             align: 'center',
             render: (stats: PlayerGameweekStatsData, _team) => {
                 return (
-                    <span className={`${styles.points} ${positiveNegativeStyle(stats.assists)}`}>
-                        {stats.assists < 0 ? `-${stats.assists}` : stats.assists}
-                    </span>
+                    <span className={`${styles.points} ${positiveNegativeStyle(stats.assists)}`}>{stats.assists}</span>
                 );
             },
         },
@@ -324,7 +319,7 @@ export const AllTeamsTable: React.FC<AllTeamsTableProps> = ({
                 const isRelevant = isStatRelevant('cleanSheets', team.player.playerPosition);
                 return (
                     <span className={`${styles.points} ${isRelevant && positiveNegativeStyle(stat)}`}>
-                        {isRelevant && stat < 0 ? `-${stat}` : isRelevant ? stat : '-'}
+                        {isRelevant ? stat : '-'}
                     </span>
                 );
             },
@@ -355,7 +350,7 @@ export const AllTeamsTable: React.FC<AllTeamsTableProps> = ({
                     <span
                         className={`${styles.points} ${isRelevant && stat >= 0 ? styles.positive : isRelevant ? styles.negative : styles.neutral}`}
                     >
-                        {isRelevant && stat < 0 ? `-${stat}` : isRelevant ? stat : '-'}
+                        {isRelevant ? stat : '-'}
                     </span>
                 );
             },
@@ -378,7 +373,7 @@ export const AllTeamsTable: React.FC<AllTeamsTableProps> = ({
                 const isRelevant = isStatRelevant('cleanSheets', team.player.playerPosition);
                 return (
                     <span className={`${styles.points} ${isRelevant && positiveNegativeStyle(stat)}`}>
-                        {isRelevant && stat < 0 ? `-${stat}` : isRelevant ? stat : '-'}
+                        {isRelevant ? stat : '-'}
                     </span>
                 );
             },
@@ -456,9 +451,7 @@ export const AllTeamsTable: React.FC<AllTeamsTableProps> = ({
             render: (stats: PlayerGameweekStatsData, _team) => {
                 return (
                     <span className={`${styles.points} ${positiveNegativeStyle(stats.defensiveContribution)}`}>
-                        {stats.defensiveContribution < 0
-                            ? `-${stats.defensiveContribution}`
-                            : stats.defensiveContribution}
+                        {stats.defensiveContribution}
                     </span>
                 );
             },
