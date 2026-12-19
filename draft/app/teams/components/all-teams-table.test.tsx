@@ -6,7 +6,7 @@ import '../../design-tokens.css';
 import { render, screen } from '@testing-library/react';
 import { createRoutesStub } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import type { UserTeamsSheetData } from '../../_shared/types/league-types';
+import type { CustomPosition, UserTeamsSheetData } from '../../_shared/types/league-types';
 import type { TeamPositionSlot } from '../../_shared/types/squad-types';
 import type { AllTeamsData } from '../types/team-view-types';
 import { AllTeamsTable } from './all-teams-table';
@@ -51,11 +51,25 @@ const pointsCell = async (positionSlot: TeamPositionSlot, viewMode: 'gameweek' |
     const Stub = createRoutesStub([{ path: '/', Component: () => table }]);
     render(<Stub initialEntries={['/']} />);
 
-    const row = (await screen.findByText('Saka')).closest('tr') as HTMLElement;
     const header = viewMode === 'gameweek' ? 'GW7' : 'Season';
+    return cellUnder((th) => th.textContent?.includes(header) ?? false);
+};
+
+/** The cell in the rendered row under the first header that matches. */
+const cellUnder = async (isHeader: (th: Element) => boolean) => {
+    const row = (await screen.findByText('Saka')).closest('tr') as HTMLElement;
     const headers = [...screen.getByRole('table').querySelectorAll('thead th')];
-    const column = headers.findIndex((th) => th.textContent?.includes(header));
-    return row.children[column].querySelector('span') as HTMLElement;
+    return row.children[headers.findIndex(isHeader)].querySelector('span') as HTMLElement;
+};
+
+/** Renders one row for a player at `position` with `saves`, and returns its Saves cell. */
+const savesCell = async (position: CustomPosition, saves: number) => {
+    const slot = slotScoring(0);
+    slot.player = { ...slot.player, playerPosition: position, teamPosition: position };
+    slot.gameweek.stats = { ...slot.gameweek.stats, saves };
+    await pointsCell(slot);
+    // The header carries both labels ("S" and "Saves"); the short one has the title.
+    return cellUnder((th) => th.querySelector('[title="Saves"]') !== null);
 };
 
 /** The colour a design token resolves to, in the form getComputedStyle reports it. */
@@ -108,5 +122,16 @@ describe('the All Teams Points column', () => {
         slot.gameweek.points = { ...slot.gameweek.points, total: undefined as unknown as number };
 
         expect((await pointsCell(slot)).textContent).toBe('0');
+    });
+});
+
+describe('the All Teams Saves column', () => {
+    // Saves only score for goalkeepers, so every other position shows "-", as Pens Saved does.
+    it.each(['cb', 'fb', 'mid', 'wa', 'ca'] as const)('shows "-" for a %s', async (position) => {
+        expect((await savesCell(position, 0)).textContent).toBe('-');
+    });
+
+    it('shows a goalkeeper’s saves', async () => {
+        expect((await savesCell('gk', 4)).textContent).toBe('4');
     });
 });
