@@ -370,7 +370,7 @@ export const AllTeamsTable: React.FC<AllTeamsTableProps> = ({
                 viewMode === 'gameweek' ? positionSlot.gameweek.stats.saves : positionSlot.season.stats.saves,
             align: 'center',
             render: (stat: number, team) => {
-                const isRelevant = isStatRelevant('cleanSheets', team.player.playerPosition);
+                const isRelevant = isStatRelevant('saves', team.player.playerPosition);
                 return (
                     <span className={`${styles.points} ${isRelevant && positiveNegativeStyle(stat)}`}>
                         {isRelevant ? stat : '-'}
@@ -435,7 +435,7 @@ export const AllTeamsTable: React.FC<AllTeamsTableProps> = ({
             header: (
                 <div>
                     <span className={styles.smallScreen} title={'Defensive Contribution'}>
-                        B
+                        DC
                     </span>
                     <span className={styles.largeScreen}>
                         Def.
