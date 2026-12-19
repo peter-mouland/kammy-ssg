@@ -135,3 +135,13 @@ describe('the All Teams Saves column', () => {
         expect((await savesCell('gk', 4)).textContent).toBe('4');
     });
 });
+
+describe('the All Teams column headers on small screens', () => {
+    // Small screens show a short label with the full name as a tooltip. Defensive
+    // contributions replaced bonus points this season, and the label read "B" from then.
+    it('labels defensive contributions "DC"', async () => {
+        await pointsCell(slotScoring(0));
+
+        expect(screen.getByTitle('Defensive Contribution').textContent?.trim()).toBe('DC');
+    });
+});

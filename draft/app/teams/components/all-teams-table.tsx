@@ -435,7 +435,7 @@ export const AllTeamsTable: React.FC<AllTeamsTableProps> = ({
             header: (
                 <div>
                     <span className={styles.smallScreen} title={'Defensive Contribution'}>
-                        B
+                        DC
                     </span>
                     <span className={styles.largeScreen}>
                         Def.
