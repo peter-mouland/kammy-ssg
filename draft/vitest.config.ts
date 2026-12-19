@@ -26,6 +26,12 @@ export default defineConfig({
     },
     test: {
         environment: 'node',
+        // Stylesheets are not loaded by default, so a rendered component has no colours.
+        // These are, so a test can assert what colour a user sees. The list is kept short
+        // because every stylesheet loaded here costs every render test time.
+        css: {
+            include: [/design-tokens\.css$/, /all-teams-table\.module\.css$/],
+        },
         setupFiles: ['./vitest.setup.ts'],
         // `harness/` sits outside `app/` because it orchestrates several domains, which
         // nothing inside the app is allowed to do (architecture.test.ts, rule 1).
