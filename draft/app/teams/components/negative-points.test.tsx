@@ -167,4 +167,26 @@ describe('the All Teams table for a player with negative points', () => {
         expect(positive.textContent).toBe('7');
         expect(positive.className).toMatch(/positive/);
     });
+    // Every writer sets `total`, but a stored slot from an older schema might not have it.
+    // One bad row should show 0, not take the whole table down.
+    it('shows 0 for a slot with no stored total, rather than failing to render', async () => {
+        const data = allTeamsData(0);
+        const slot = data.teams[0].positionSlot;
+        slot.gameweek.points = { ...slot.gameweek.points, total: undefined as unknown as number };
+
+        renderAt(
+            <AllTeamsTable
+                teamsByCode={teamsByCode}
+                fplPlayersByCode={fplPlayersByCode}
+                allTeamsData={data}
+                gameweek={7}
+                viewMode="gameweek"
+            />,
+        );
+
+        const row = (await screen.findByText('Saka')).closest('tr') as HTMLElement;
+        const headers = [...screen.getByRole('table').querySelectorAll('thead th')];
+        const column = headers.findIndex((th) => th.textContent?.includes('GW7'));
+        expect(row.children[column].textContent).toBe('0');
+    });
 });

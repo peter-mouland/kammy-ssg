@@ -234,8 +234,9 @@ export const AllTeamsTable: React.FC<AllTeamsTableProps> = ({
             key: 'points',
             header: viewMode === 'gameweek' ? `GW${gameweek}` : 'Season',
             sortable: true,
+            // `?? 0` so one stored slot without a total shows 0 rather than throwing in the render.
             accessor: ({ positionSlot }) =>
-                viewMode === 'gameweek' ? positionSlot.gameweek.points.total : positionSlot.season.points.total,
+                (viewMode === 'gameweek' ? positionSlot.gameweek.points.total : positionSlot.season.points.total) ?? 0,
             align: 'center',
             render: (points, _team) => {
                 return (
