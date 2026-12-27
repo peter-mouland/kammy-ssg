@@ -232,7 +232,7 @@ describe('PlayerGameweekTable defensive contribution cell', () => {
     it('shows the actions the tooltip’s points were calculated from', () => {
         renderTable('mid', [makeGameweek({ clearancesBlocksInterceptions: 7, tackles: 4, recoveries: 1 })]);
 
-        expect(cell('DC').textContent).toBe('12'); // 7 + 4 + 1, the number compared to the threshold
+        expect(cell('DC').textContent).toBe('12'); // 7 + 4 + 1, the number the scoring rule is applied to
         expect(tooltipOf('DC')).toBe('2 points');
     });
 
@@ -265,7 +265,7 @@ describe('PlayerGameweekTable defensive contribution tooltip', () => {
     // `defensiveContribution` aggregate -- which is deliberately 0 here. A previous
     // version passed the aggregate to the scoring function, so every DC tooltip in the
     // app read "0 points" and nobody noticed, because 0 is a plausible answer.
-    it('reports 2 points for a midfielder reaching the CBIRT threshold', () => {
+    it('reports 2 points for a midfielder’s first 12 CBIRT', () => {
         renderTable('mid', [
             makeGameweek({
                 defensiveContribution: 0,
@@ -275,25 +275,40 @@ describe('PlayerGameweekTable defensive contribution tooltip', () => {
             }),
         ]);
 
-        expect(tooltipOf('DC')).toBe('2 points'); // 7 + 4 + 1 = 12, the mid threshold
+        expect(tooltipOf('DC')).toBe('2 points'); // 7 + 4 + 1 = 12, one multiple of 12
     });
 
-    it('reports 0 points for a midfielder one short of the CBIRT threshold', () => {
+    it('reports 0 points for a midfielder one short of 12 CBIRT', () => {
         renderTable('mid', [makeGameweek({ clearancesBlocksInterceptions: 4, tackles: 3, recoveries: 4 })]);
 
         expect(tooltipOf('DC')).toBe('0 points'); // 4 + 3 + 4 = 11, below 12
     });
 
-    it('reports 1 point for a centre back reaching the CBIT threshold', () => {
+    it('reports 1 point for a centre back’s first 10 CBIT', () => {
         renderTable('cb', [makeGameweek({ defensiveContribution: 0, clearancesBlocksInterceptions: 6, tackles: 4 })]);
 
-        expect(tooltipOf('DC')).toBe('1 points'); // 6 + 4 = 10, the defender threshold
+        expect(tooltipOf('DC')).toBe('1 points'); // 6 + 4 = 10, one multiple of 10
     });
 
-    it('reports 1 point for a full back reaching the CBIT threshold', () => {
+    it('reports 1 point for a full back’s first 10 CBIT', () => {
         renderTable('fb', [makeGameweek({ clearancesBlocksInterceptions: 8, tackles: 2 })]);
 
         expect(tooltipOf('DC')).toBe('1 points'); // 8 + 2 = 10
+    });
+
+    // The rule book's own examples: points repeat for every full multiple in a match.
+    it('reports 2 points for a centre back with 24 CBIT (every 10 = 1pt)', () => {
+        renderTable('cb', [makeGameweek({ clearancesBlocksInterceptions: 14, tackles: 10 })]);
+
+        expect(cell('DC').textContent).toBe('24');
+        expect(tooltipOf('DC')).toBe('2 points');
+    });
+
+    it('reports 4 points for a midfielder with 24 CBIRT (every 12 = 2pts)', () => {
+        renderTable('mid', [makeGameweek({ clearancesBlocksInterceptions: 10, tackles: 8, recoveries: 6 })]);
+
+        expect(cell('DC').textContent).toBe('24');
+        expect(tooltipOf('DC')).toBe('4 points');
     });
 
     // Recoveries count towards a midfielder's total but not a defender's, so a defender

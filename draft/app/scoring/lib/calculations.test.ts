@@ -483,6 +483,12 @@ describe('the defensive contribution row of the breakdown', () => {
         expect(row.formula).toBe('1 game × 1pt, 1 game × 2pts (every 10 in a match = 1pt)');
     });
 
+    it('counts the games that earned the same points together', () => {
+        const { row } = breakdownFor('cb', DECENT_GAME, BIG_GAME, DECENT_GAME, QUIET_GAME);
+
+        expect(row.formula).toBe('2 games × 1pt, 1 game × 2pts (every 10 in a match = 1pt)');
+    });
+
     it('says so when no match reached a multiple', () => {
         const { row } = breakdownFor('mid', QUIET_GAME);
 
