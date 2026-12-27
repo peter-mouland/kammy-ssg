@@ -63,8 +63,8 @@ export const ScoringInfo = () => {
                     </div>
                     <div className={styles.scoringItem}>
                         <strong>Defensive Contribution:</strong>
-                        <div>CB/FB: +1 pts</div>
-                        <div>MID: +2 pts</div>
+                        <div>CB/FB: +1 pt per 10 in a match</div>
+                        <div>MID: +2 pts per 12 in a match</div>
                     </div>
                 </div>
             </div>

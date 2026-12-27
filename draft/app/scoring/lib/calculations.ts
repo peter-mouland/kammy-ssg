@@ -30,7 +30,7 @@ export type DefensiveComponents = Pick<
  * CBIT (clearances+blocks+interceptions+tackles) for defenders, CBIRT (+ recoveries)
  * for midfielders.
  *
- * This is the number the threshold is applied to, so it is also the number the DC
+ * This is the number the scoring rule is applied to, so it is also the number the DC
  * column should show. We do NOT use FPL's aggregate `defensive_contribution`, which
  * bakes in FPL's own position and is wrong whenever our position disagrees with FPL's
  * (e.g. Matheus Nunes).
@@ -44,14 +44,16 @@ export function calculateDefensiveActions(stats: DefensiveComponents, position: 
 }
 
 /**
- * Calculate defensive-contribution points for a single match.
+ * Calculate defensive-contribution points for a single match: the rule's points for
+ * every full multiple of `every` (a CB with 24 scores 2 × 1pt). Always one match at a
+ * time -- two matches of a double gameweek are never added together first.
  */
 export function calculateDefensiveContribution(stats: DefensiveComponents, position: CustomPosition): number {
     const rule = POSITION_RULES[position];
     if (!('defensiveContribution' in rule)) return 0;
 
-    if (calculateDefensiveActions(stats, position) < rule.defensiveContribution.threshold) return 0;
-    return rule.defensiveContribution.points;
+    const { every, points } = rule.defensiveContribution;
+    return Math.floor(calculateDefensiveActions(stats, position) / every) * points;
 }
 /**
  * Calculate appearance points based on minutes played
@@ -197,7 +199,12 @@ export function calculateSeasonPoints(
         Object.entries(gwBreakdown).forEach(([key, value]) => {
             if (key !== 'total') {
                 (points as any)[key] += value;
-                (stats as any)[key] += gwStats[key as keyof PlayerGameweekStatsData] || 0;
+                (stats as any)[key] +=
+                    // The DC stat is our own count for our position, not FPL's
+                    // `defensiveContribution`, so the number shown is the one that was scored.
+                    key === 'defensiveContribution'
+                        ? calculateDefensiveActions(gwStats, position)
+                        : gwStats[key as keyof PlayerGameweekStatsData] || 0;
             }
         });
     });
@@ -208,6 +215,31 @@ export function calculateSeasonPoints(
         .reduce((sum, [, value]) => sum + value, 0);
 
     return { points, stats };
+}
+
+const pts = (n: number) => `${n}${n === 1 ? 'pt' : 'pts'}`;
+const games = (n: number) => `${n} ${n === 1 ? 'game' : 'games'}`;
+
+/**
+ * Explain defensive-contribution points match by match, because the rule is applied to
+ * each match on its own: "1 game × 1pt, 1 game × 2pts (every 10 in a match = 1pt)".
+ */
+function describeDefensiveContribution(gameweeks: DefensiveComponents[], position: CustomPosition): string {
+    const rule = POSITION_RULES[position];
+    if (!('defensiveContribution' in rule)) return 'Not applicable for this position';
+
+    const gamesByPoints = new Map<number, number>();
+    for (const gameweek of gameweeks) {
+        const earned = calculateDefensiveContribution(gameweek, position);
+        if (earned > 0) gamesByPoints.set(earned, (gamesByPoints.get(earned) || 0) + 1);
+    }
+
+    const tiers = [...gamesByPoints.entries()]
+        .sort(([a], [b]) => a - b)
+        .map(([earned, count]) => `${games(count)} × ${pts(earned)}`);
+    const { every, points } = rule.defensiveContribution;
+
+    return `${tiers.length ? tiers.join(', ') : 'No games'} (every ${every} in a match = ${pts(points)})`;
 }
 
 /**
@@ -325,10 +357,7 @@ export function getFullBreakdown(
             label: 'Defensive Contribution',
             stat: stats.defensiveContribution,
             points: points.defensiveContribution || 0,
-            formula:
-                isStatRelevant('defensiveContribution', position) && 'defensiveContribution' in rules
-                    ? `${stats.defensiveContribution} > ${rules.defensiveContribution.threshold} = ${rules.defensiveContribution.points} pts`
-                    : 'Not applicable for this position',
+            formula: describeDefensiveContribution(gameweeks, position.toLowerCase() as CustomPosition),
             isRelevant: isStatRelevant('defensiveContribution', position),
         },
         total: {
