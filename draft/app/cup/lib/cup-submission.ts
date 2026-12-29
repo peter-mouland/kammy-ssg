@@ -180,9 +180,9 @@ export function validateCupSubmission(params: {
         errors.push(`These players were already used in this stage: ${reused.join(', ')}.`);
     }
 
-    // Only check unrevealed-round reuse on exact-count submissions (blocking
-    // non-mutating bulk probes) and never echo which player code collided.
-    if (players.length === playersRequired && hiddenUsedPlayers.length > 0) {
+    // Only check unrevealed-round reuse once basic shape/membership rules pass
+    // (blocking non-mutating bulk/duplicate probes) and never echo colliding codes.
+    if (errors.length === 0 && hiddenUsedPlayers.length > 0) {
         const reusedHidden = findReusedPlayers(players, hiddenUsedPlayers);
         if (reusedHidden.length > 0) {
             errors.push('One or more selected players are already used in another round of this stage.');
