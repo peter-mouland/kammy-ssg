@@ -309,4 +309,83 @@ describe('/cup/submit loader — projected squad', () => {
         expect(pageData.squad.map((p) => p.code)).toEqual([101, 102]);
         expect(pageData.squad[0]?.teamCode).toBeUndefined();
     });
+
+    it('strips open-round submitted picks and unrevealed other-round picks from loader output, and forwards submissionId from action', async () => {
+        await dataCache.get(CACHE_KEYS.FPL.EVENTS, async () => [
+            makeEvent(1, '2020-01-01T00:00:00Z', '2020-01-02T00:00:00Z'), // deadline passed
+            makeEvent(2, '2020-01-02T00:00:00Z', '2099-01-01T00:00:00Z'), // currently open
+            makeEvent(3, '2099-01-01T00:00:00Z', '2099-02-01T00:00:00Z'), // upcoming (not open, not passed)
+        ]);
+        await dataCache.get(CACHE_KEYS.FPL.TEAMS, async () => []);
+        await dataCache.get(CACHE_KEYS.FPL.FIXTURES, async () => []);
+        await dataCache.get(CACHE_KEYS.FPL.PLAYERS, async () => [
+            makePlayer(101, 'Keeper', 'gk'),
+            makePlayer(102, 'Back', 'cb'),
+            makePlayer(103, 'Fullback', 'fb'),
+            makePlayer(104, 'Mid', 'mid'),
+            makePlayer(105, 'Wing', 'wa'),
+        ]);
+
+        const slot = (playerCode: number, playerName: string, playerPosition: string) => ({
+            player: { playerCode, playerName, playerPosition, isSub: false },
+        });
+        await createDivisionTeamsDocument({
+            divisionId: 'premierLeague',
+            gameweek: 2,
+            lastUpdated: '2026-01-01T00:00:00.000Z',
+            teams: {
+                ann: {
+                    roster: {
+                        gk_0: slot(101, 'Keeper', 'gk'),
+                        cb_0: slot(102, 'Back', 'cb'),
+                        fb_0: slot(103, 'Fullback', 'fb'),
+                        mid_0: slot(104, 'Mid', 'mid'),
+                        wa_0: slot(105, 'Wing', 'wa'),
+                    },
+                },
+            } as unknown as RosterByManagerId,
+            metadata: {
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+                pointsLastUpdated: null,
+                pointsLastGameweek: null,
+            },
+        } as DivisionTeamsDocument);
+
+        store.append('Cup', [
+            ['CONFIRMED', '2020-01-01T10:00:00Z', 'ann', 'premierLeague', '1', 'league', '1', '101', 'FALSE', ''],
+            ['PENDING', '2026-01-05T10:00:00Z', 'ann', 'premierLeague', '2', 'league', '1', '102,103,104,105', 'FALSE', ''],
+        ]);
+
+        // Viewing open GW2: hasExistingSubmission is true, submitted player codes are absent, closed GW1 is in usedPlayersByGameweek.
+        const gw2 = await load('?userId=ann&gameweek=2');
+        expect(gw2.hasExistingSubmission).toBe(true);
+        expect(gw2.submissionOpen).toBe(true);
+        expect(gw2.deadlinePassed).toBe(false);
+        expect('existingPlayers' in gw2).toBe(false);
+        expect(gw2.usedPlayersByGameweek).toEqual({ 101: 1 });
+
+        // Viewing upcoming GW3: closed GW1 is still revealed, open GW2's picks are NOT leaked, deadlinePassed is false.
+        const gw3 = await load('?userId=ann&gameweek=3');
+        expect(gw3.submissionOpen).toBe(false);
+        expect(gw3.deadlinePassed).toBe(false);
+        expect(gw3.usedPlayersByGameweek).toEqual({ 101: 1 });
+
+        // Route action forwards a non-empty submissionId on successful submit.
+        const form = new FormData();
+        form.set('manager', 'ann');
+        form.set('division', 'premierLeague');
+        form.set('gameweek', '2');
+        form.set('players', '102,103,104,105');
+        const actionResult = await route.action({
+            request: new Request('http://localhost/cup/submit', { method: 'POST', body: form }),
+            params: {},
+            context: {} as never,
+            unstable_pattern: '',
+        });
+        expect((actionResult as { data: { success?: boolean; submissionId?: string } }).data).toMatchObject({
+            success: true,
+            submissionId: expect.any(String),
+        });
+    });
 });

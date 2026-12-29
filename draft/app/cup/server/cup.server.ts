@@ -191,9 +191,10 @@ export function getCupStandings(input: {
 }
 
 /**
- * Build the submission context for the selected manager: their squad to pick
- * from, any existing counting submission, and the players they already used in
- * this stage (which they cannot reuse).
+ * Build the submission context for the selected manager: their projected squad
+ * to pick from, whether a counting submission is already logged (never exposing
+ * the picks themselves), and the players already used in completed (revealed)
+ * rounds of this stage (which they cannot reuse).
  */
 export async function getCupSubmitData(input: {
     userTeams: UserTeamsSheetData[];
@@ -232,6 +233,7 @@ export async function getCupSubmitData(input: {
     const gameweek = gameweekData.fplEvent.id;
     const round = getRoundForGameweek(cupConfig, gameweek, extraRounds);
     const submissionOpen = isSubmissionOpen(gameweekData, now);
+    const deadlinePassed = isDeadlinePassed(gameweekData, now);
     const rawDeadline = gameweekData.fplEvent.deadline_time;
     const deadline = typeof rawDeadline === 'string' ? rawDeadline : rawDeadline.toISOString();
 
@@ -255,6 +257,7 @@ export async function getCupSubmitData(input: {
         hasExistingSubmission: false,
         usedPlayersByGameweek: {},
         submissionOpen,
+        deadlinePassed,
         deadline,
         selectedGameweek: gameweek,
         gameweekOptions,
@@ -291,17 +294,14 @@ export async function getCupSubmitData(input: {
     const existing = findCountingSubmission(submissions, selectedUser.userId, gameweek);
 
     // Similarly, only show `Used GWx` badges for other stage rounds whose deadline
-    // has already passed (publicly revealed on /cup). Unrevealed open rounds are
-    // still enforced server-side on submit without leaking picks via the picker UI.
-    const rawUsedPlayersByGameweek = findUsedPlayersByGameweek(submissions, selectedUser.userId, cupConfig, round);
+    // has already passed (publicly revealed on /cup). Filtering before building the
+    // map also prevents an unrevealed round from shadowing a revealed round's badge.
     const eventByGameweek = new Map(events.map((event) => [event.fplEvent.id, event]));
-    const usedPlayersByGameweek: Record<number, number> = {};
-    for (const [code, otherGameweek] of Object.entries(rawUsedPlayersByGameweek)) {
-        const otherEvent = eventByGameweek.get(otherGameweek);
-        if (otherEvent && isDeadlinePassed(otherEvent, now)) {
-            usedPlayersByGameweek[Number(code)] = otherGameweek;
-        }
-    }
+    const revealedSubmissions = submissions.filter((submission) => {
+        const otherEvent = eventByGameweek.get(submission.gameweek);
+        return otherEvent !== undefined && isDeadlinePassed(otherEvent, now);
+    });
+    const usedPlayersByGameweek = findUsedPlayersByGameweek(revealedSubmissions, selectedUser.userId, cupConfig, round);
 
     return {
         ...empty,

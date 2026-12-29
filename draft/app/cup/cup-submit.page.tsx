@@ -272,9 +272,14 @@ function CupSubmitPicker({
 
     return (
         <>
-            {!data.submissionOpen && (
+            {data.deadlinePassed && (
                 <p className={styles.notice}>
                     The deadline for this round has passed — view revealed teams on the Cup page.
+                </p>
+            )}
+            {!data.submissionOpen && !data.deadlinePassed && (
+                <p className={styles.notice}>
+                    Submissions for this round open after the previous gameweek&apos;s deadline.
                 </p>
             )}
             {data.submissionOpen && data.hasExistingSubmission && !justSubmitted && (
@@ -372,10 +377,7 @@ function CupSubmitPicker({
                             <output className={styles.warningNotice}>
                                 {outOfSquadSelected.length} selected{' '}
                                 {outOfSquadSelected.length === 1 ? 'player is' : 'players are'} not in your loaded squad
-                                —{' '}
-                                {data.submissionOpen
-                                    ? 'your submission will be flagged for admin review at the deadline.'
-                                    : 'flagged for admin review.'}
+                                — your submission will be flagged for admin review at the deadline.
                             </output>
                         )}
                     </section>
@@ -424,7 +426,7 @@ export function CupSubmitPage() {
     const actionData = useActionData<CupSubmitActionData>();
     const navigation = useNavigation();
     const [searchParams, setSearchParams] = useSearchParams();
-    const [lastSubmissionId, setLastSubmissionId] = useState('');
+    const [lastSubmissionId, setLastSubmissionId] = useState(actionData?.submissionId ?? '');
     const isSubmitting = navigation.state === 'submitting';
 
     // Only advance the reset token on a new successful submission so a failed

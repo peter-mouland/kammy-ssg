@@ -58,6 +58,7 @@ function makeData(gameweek: number, userId = 'ann', overrides: Partial<CupSubmit
         hasExistingSubmission: gameweek === 1 && userId === 'ann',
         usedPlayersByGameweek: gameweek === 2 && userId === 'ann' ? { 101: 1 } : {},
         submissionOpen: true,
+        deadlinePassed: false,
         deadline: '2099-01-01T11:00:00Z',
         selectedGameweek: gameweek,
         gameweekOptions: [
@@ -299,22 +300,40 @@ describe('CupSubmitPage', () => {
         expect(screen.getByText('Selected 0 / 4')).toBeDefined();
     });
 
-    it('disables rows on a closed round with a link to view revealed teams, and hides the tray when squad and catalog are empty', async () => {
-        const ClosedStub = createRoutesStub([
+    it('distinguishes past-deadline rounds from upcoming rounds, disables rows, and hides tray when squad and catalog are empty', async () => {
+        const PastDeadlineStub = createRoutesStub([
             {
                 path: '/cup/submit',
-                loader: () => makeData(1, 'ann', { submissionOpen: false, hasExistingSubmission: true }),
+                loader: () =>
+                    makeData(1, 'ann', { submissionOpen: false, deadlinePassed: true, hasExistingSubmission: true }),
                 Component: CupSubmitPage,
             },
         ]);
 
-        const { unmount } = render(<ClosedStub initialEntries={['/cup/submit?gameweek=1']} />);
+        const { unmount: unmountPast } = render(<PastDeadlineStub initialEntries={['/cup/submit?gameweek=1']} />);
         await waitFor(() => {
             expect(screen.getByText('Selected 0 / 4')).toBeDefined();
         });
         expect(screen.getByText(/deadline for this round has passed/i)).toBeDefined();
         expect((screen.getByRole('button', { name: /Saka/ }) as HTMLButtonElement).disabled).toBe(true);
-        unmount();
+        unmountPast();
+
+        const UpcomingStub = createRoutesStub([
+            {
+                path: '/cup/submit',
+                loader: () =>
+                    makeData(3, 'ann', { submissionOpen: false, deadlinePassed: false, hasExistingSubmission: false }),
+                Component: CupSubmitPage,
+            },
+        ]);
+
+        const { unmount: unmountUpcoming } = render(<UpcomingStub initialEntries={['/cup/submit?gameweek=3']} />);
+        await waitFor(() => {
+            expect(screen.getByText(/submissions for this round open after the previous gameweek/i)).toBeDefined();
+        });
+        expect(screen.queryByText(/deadline for this round has passed/i)).toBeNull();
+        expect((screen.getByRole('button', { name: /Saka/ }) as HTMLButtonElement).disabled).toBe(true);
+        unmountUpcoming();
 
         const EmptyStub = createRoutesStub([
             {

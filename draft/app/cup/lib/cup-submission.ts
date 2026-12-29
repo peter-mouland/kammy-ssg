@@ -135,9 +135,19 @@ export function validateCupSubmission(params: {
     squadCodes: number[];
     /** All valid league player codes; when provided, out-of-squad catalog picks are allowed and flagged. */
     catalogCodes?: number[];
+    /** Players used in completed (revealed) stage rounds — safe to name in validation errors. */
     usedPlayers?: number[];
+    /** Players used in unrevealed (still-open) stage rounds — enforced without echoing codes. */
+    hiddenUsedPlayers?: number[];
 }): CupSubmissionValidation {
-    const { players, playersRequired, squadCodes, catalogCodes, usedPlayers = [] } = params;
+    const {
+        players,
+        playersRequired,
+        squadCodes,
+        catalogCodes,
+        usedPlayers = [],
+        hiddenUsedPlayers = [],
+    } = params;
     const errors: string[] = [];
 
     if (players.length !== playersRequired) {
@@ -168,6 +178,15 @@ export function validateCupSubmission(params: {
     const reused = findReusedPlayers(players, usedPlayers);
     if (reused.length > 0) {
         errors.push(`These players were already used in this stage: ${reused.join(', ')}.`);
+    }
+
+    // Only check unrevealed-round reuse on exact-count submissions (blocking
+    // non-mutating bulk probes) and never echo which player code collided.
+    if (players.length === playersRequired && hiddenUsedPlayers.length > 0) {
+        const reusedHidden = findReusedPlayers(players, hiddenUsedPlayers);
+        if (reusedHidden.length > 0) {
+            errors.push('One or more selected players are already used in another round of this stage.');
+        }
     }
 
     return { valid: errors.length === 0, errors, outOfSquadPlayers };
