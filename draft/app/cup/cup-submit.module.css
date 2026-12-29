@@ -188,9 +188,10 @@
 
 .squadHeader {
     display: grid;
-    grid-template-columns: minmax(9rem, 1fr) auto;
+    grid-template-columns: minmax(8rem, 1fr) auto;
     align-items: center;
     gap: var(--spacing-2);
+    min-width: max-content;
     padding: var(--spacing-2) var(--spacing-3);
     border-bottom: 1px solid var(--color-gray-200);
     background-color: var(--color-gray-50);
@@ -206,11 +207,12 @@
 .squadRows {
     display: flex;
     flex-direction: column;
+    min-width: max-content;
 }
 
 .playerRow {
     display: grid;
-    grid-template-columns: minmax(9rem, 1fr) auto;
+    grid-template-columns: minmax(8rem, 1fr) auto;
     align-items: center;
     gap: var(--spacing-2);
     width: 100%;
