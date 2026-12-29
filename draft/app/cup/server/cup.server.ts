@@ -18,7 +18,12 @@ import {
 } from '../lib/cup-scoring';
 import { buildCupCatalogPlayers } from '../lib/cup-squad';
 import { computeLeagueStandings, getQualifiers, type ScoredSubmission } from '../lib/cup-standings';
-import { findCountingSubmission, findUsedPlayersByGameweek, latestCountingSubmissions } from '../lib/cup-submission';
+import {
+    findCountingSubmission,
+    findUsedPlayersByGameweek,
+    isAutopickSubmission,
+    latestCountingSubmissions,
+} from '../lib/cup-submission';
 import { getTeamVisibility } from '../lib/cup-visibility';
 import type { CupOverviewRow, CupPageData, CupQualifier, CupSubmitPageData } from '../types/cup-page-types';
 import type { CupConfig, CupRound, ProcessedCupSheetData } from '../types/cup-types';
@@ -67,6 +72,7 @@ export function getCupPageData(input: {
             players: revealed ? submission.players : null,
             picks: revealed ? buildRevealedPicks(submission.players, playerNameByCode, currentPoints) : null,
             points: revealed ? scoreSubmission(submission.players, currentPoints) : null,
+            isAutopick: revealed ? isAutopickSubmission(submission) : false,
         };
     });
 
@@ -84,6 +90,7 @@ export function getCupPageData(input: {
                 visibility: row.visibility,
                 points: row.points,
                 picks: row.picks,
+                isAutopick: row.isAutopick,
             },
         ]),
     );
@@ -155,14 +162,14 @@ export function getCupStandings(input: {
             manager: submission.manager,
             gameweek: submission.gameweek,
             points: scoreSubmission(submission.players, leaguePointsMaps.get(submission.gameweek) ?? new Map()),
-            isAutopick: submission.adminReason === 'autopick',
+            isAutopick: isAutopickSubmission(submission),
         }));
 
     // Elimination counts autopicks across the whole season, league and
     // knockout (rule 4.14) — not just the league gameweeks scored above.
     const seasonAutopickCounts = new Map<ManagerId, number>();
     for (const submission of latest) {
-        if (submission.adminReason === 'autopick') {
+        if (isAutopickSubmission(submission)) {
             seasonAutopickCounts.set(submission.manager, (seasonAutopickCounts.get(submission.manager) ?? 0) + 1);
         }
     }

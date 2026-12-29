@@ -6,6 +6,7 @@ import { SelectUser } from '../_shared/components/select-user';
 import { setUserSelection } from '../_shared/features/user-selection/user-selection.utils';
 import { CupFixtures } from './components/cup-fixtures';
 import styles from './cup.module.css';
+import type { CupMatchupSide } from './lib/cup-matchups';
 import { CUP_STAGES } from './lib/cup-rules';
 import type { CupOverviewRow, CupPageData, CupRevealedPick } from './types/cup-page-types';
 
@@ -52,15 +53,20 @@ function SubmissionStatus({
     visibility,
     points,
     picks,
+    isAutopick,
 }: {
     visibility: CupOverviewRow['visibility'];
     points?: number | null;
     picks?: CupRevealedPick[] | null;
+    isAutopick?: boolean;
 }) {
     if (visibility === 'revealed') {
         return (
             <div className={styles.revealedCell}>
-                <span className={styles.revealed}>{points ?? 0} pts</span>
+                <div className={styles.revealedHeader}>
+                    <span className={styles.revealed}>{points ?? 0} pts</span>
+                    {isAutopick && <span className={styles.autopickBadge}>Auto-generated</span>}
+                </div>
                 <RevealedPicksList picks={picks} />
             </div>
         );
@@ -72,12 +78,31 @@ function SubmissionStatus({
 }
 
 function StatusCell({ row }: { row: CupOverviewRow }) {
-    return <SubmissionStatus visibility={row.visibility} points={row.points} picks={row.picks} />;
+    return (
+        <SubmissionStatus
+            visibility={row.visibility}
+            points={row.points}
+            picks={row.picks}
+            isAutopick={row.isAutopick}
+        />
+    );
 }
 
 function sideScore(points: number | null, aggregate: number | null): string {
     if (aggregate !== null) return `${points ?? 0} (agg ${aggregate})`;
     return points === null ? '–' : String(points);
+}
+
+function MatchupSidePicks({ side, align }: { side: CupMatchupSide; align: 'home' | 'away' }) {
+    const hasPicks = (side.picks?.length ?? 0) > 0;
+    if (!hasPicks && !side.isAutopick) return null;
+    const sideClass = align === 'home' ? styles.home : styles.away;
+    return (
+        <div className={`${styles.matchupSidePicks} ${sideClass}`}>
+            {side.isAutopick && <span className={styles.autopickBadge}>Auto-generated</span>}
+            <RevealedPicksList picks={side.picks} className={sideClass} />
+        </div>
+    );
 }
 
 function StageMatchups({ data }: { data: CupPageData }) {
@@ -92,7 +117,11 @@ function StageMatchups({ data }: { data: CupPageData }) {
     return (
         <ul className={styles.matchupList}>
             {data.stageMatchups.map((matchup) => {
-                const hasPicks = (matchup.home.picks?.length ?? 0) > 0 || (matchup.away.picks?.length ?? 0) > 0;
+                const hasDetails =
+                    (matchup.home.picks?.length ?? 0) > 0 ||
+                    (matchup.away.picks?.length ?? 0) > 0 ||
+                    matchup.home.isAutopick ||
+                    matchup.away.isAutopick;
                 return (
                     <li key={matchup.tie} className={styles.matchupCard}>
                         <div className={styles.matchup}>
@@ -114,10 +143,10 @@ function StageMatchups({ data }: { data: CupPageData }) {
                                 {matchup.away.name}
                             </span>
                         </div>
-                        {hasPicks && (
+                        {hasDetails && (
                             <div className={styles.matchupPicks}>
-                                <RevealedPicksList picks={matchup.home.picks} className={styles.home} />
-                                <RevealedPicksList picks={matchup.away.picks} className={styles.away} />
+                                <MatchupSidePicks side={matchup.home} align="home" />
+                                <MatchupSidePicks side={matchup.away} align="away" />
                             </div>
                         )}
                     </li>
@@ -160,6 +189,7 @@ function LeagueTables({ data }: { data: CupPageData }) {
                                             visibility={entry.visibility}
                                             points={entry.gameweekPoints}
                                             picks={entry.picks}
+                                            isAutopick={entry.isAutopick}
                                         />
                                     </td>
                                 </tr>

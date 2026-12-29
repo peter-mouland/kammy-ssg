@@ -1,5 +1,6 @@
 /* Location: app/cup/lib/cup-scoring.ts */
 
+import type { EnhancedPlayerData } from '../../_shared/types/player-types';
 import type { CupRevealedPick } from '../types/cup-page-types';
 
 /**
@@ -59,11 +60,22 @@ export function hasGameweekPoints(rows: PlayerPointsRow[], gameweek: number): bo
 }
 
 /**
- * Build a playerCode -> webName lookup from `player-gw-points` rows so revealed
- * cup picks display readable names without an extra FPL/Firestore fetch.
+ * Build a playerCode -> webName lookup from `player-gw-points` rows and FPL
+ * player data so revealed cup picks display readable names even before the
+ * points sheet has been generated or for players missing from it.
  */
-export function buildPlayerNameMap(rows: PlayerPointsRow[]): Map<number, string> {
+export function buildPlayerNameMap(
+    rows: PlayerPointsRow[],
+    fplPlayersByCode?: Record<number, Partial<EnhancedPlayerData>>,
+): Map<number, string> {
     const map = new Map<number, string>();
+    if (fplPlayersByCode) {
+        for (const [code, player] of Object.entries(fplPlayersByCode)) {
+            const name = typeof player?.web_name === 'string' ? player.web_name.trim() : '';
+            const numericCode = Number(code);
+            if (name && Number.isFinite(numericCode)) map.set(numericCode, name);
+        }
+    }
     for (const row of rows) {
         const name = typeof row.webName === 'string' ? row.webName.trim() : '';
         if (name) map.set(Number(row.playerCode), name);

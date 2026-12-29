@@ -21,7 +21,9 @@ const CACHE_TTL = {
     // could sit green through an entire match weekend. The transfers page also reads it,
     // for each club's next gameweeks; the schedule is all it needs, so 5 min is plenty fresh.
     FPL_FIXTURES: 5 * 60 * 1000,
-    FPL_PLAYERS: 24 * 60 * 60 * 1000, // 24 hours - player data changes rarely
+    // 24h - player list changes rarely; invalidated by FPL_DATA_UPDATED.
+    // Read by /cup (revealed player-name fallback), /cup/submit (catalog/club metadata), and player/scoring loaders.
+    FPL_PLAYERS: 24 * 60 * 60 * 1000,
     FPL_TEAMS: 24 * 60 * 60 * 1000, // 24 hours - team data very static
     FPL_EVENTS: 4 * 60 * 60 * 1000, // 4 hours - gameWeek data changes rarely
     FPL_PLAYER_STATS: 24 * 60 * 60 * 1000, // 24 hours - detailed player stats change rarely

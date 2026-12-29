@@ -351,4 +351,35 @@ describe('getCupPageData league tables', () => {
         expect(pageData.gameweekOptions.find((o) => o.gameweek === 26)?.label).toContain('Play-off');
         expect(pageData.gameweekOptions.find((o) => o.gameweek === 24)?.label).toContain('Round of 16');
     });
+
+    it('flags revealed autopick submissions on overview rows and league tables, but not manual or pre-deadline rows', () => {
+        const revealed = getCupPageData({
+            userTeams: USER_TEAMS,
+            gameweekData,
+            cupConfig: { ...CONFIG, league: [21], leagues: [['ann', 'bob']] },
+            submissions: [
+                submission('ann', [1], { submittedByAdmin: true, adminReason: 'autopick' }),
+                submission('bob', [2], { adminReason: 'Out-of-squad pick: Saka (2)' }),
+            ],
+            pointsRows: POINTS,
+            now: new Date('2020-06-01T00:00:00Z'),
+        });
+
+        expect(revealed.rows.find((row) => row.manager === 'ann')?.isAutopick).toBe(true);
+        expect(revealed.rows.find((row) => row.manager === 'bob')?.isAutopick).toBe(false);
+        expect(revealed.leagueTables[0]?.entries.find((e) => e.manager === 'ann')?.isAutopick).toBe(true);
+        expect(revealed.leagueTables[0]?.entries.find((e) => e.manager === 'bob')?.isAutopick).toBe(false);
+
+        const beforeDeadline = getCupPageData({
+            userTeams: USER_TEAMS,
+            gameweekData,
+            cupConfig: { ...CONFIG, league: [21], leagues: [['ann', 'bob']] },
+            submissions: [submission('ann', [1], { submittedByAdmin: true, adminReason: 'autopick' })],
+            pointsRows: POINTS,
+            now: new Date('2020-01-01T12:00:00Z'),
+        });
+
+        expect(beforeDeadline.rows.find((row) => row.manager === 'ann')?.isAutopick).toBe(false);
+        expect(beforeDeadline.leagueTables[0]?.entries.find((e) => e.manager === 'ann')?.isAutopick).toBe(false);
+    });
 });

@@ -46,7 +46,7 @@ const EMPTY: CupPageData = {
 
 export async function loader({ request }: LoaderFunctionArgs) {
     const { fplApiCache } = await import('../_shared/lib/fpl/api-cache');
-    const [selectionGameweekData, events, allUserTeams, fixtures, teams] = await Promise.all([
+    const [selectionGameweekData, events, allUserTeams, fixtures, teams, fplPlayersByCode] = await Promise.all([
         // Selection, because a cup round is entered before its deadline and the page shows
         // who has submitted. Falling back to the round just played matters at the end of a
         // season: nothing is open, but there is still a final to look at.
@@ -57,6 +57,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         readUserTeams(),
         fplApiCache.getFplFixtures(),
         fplApiCache.getFplTeams(),
+        fplApiCache.getPlayersByCode().catch(() => ({})),
     ]);
 
     // Only divisions whose `cup` flag is set take part. Without this the cup silently
@@ -102,7 +103,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
             : requested;
         const gameweekData = events.find((event) => event.fplEvent.id === selectedGameweek) ?? selectionGameweek;
 
-        const playerNameByCode = buildPlayerNameMap(pointsRows);
+        const playerNameByCode = buildPlayerNameMap(pointsRows, fplPlayersByCode);
         const pageData = getCupPageData({
             userTeams,
             gameweekData,

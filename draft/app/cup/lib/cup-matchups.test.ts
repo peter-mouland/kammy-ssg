@@ -154,4 +154,27 @@ describe('buildStageMatchups', () => {
         });
         expect(tie?.away.name).toBe('BYE');
     });
+
+    it('flags a revealed autopick side on a knockout matchup and keeps it false before deadline', () => {
+        const submissions = [
+            { ...sub('a', 25, [1]), submittedByAdmin: true, adminReason: 'autopick' },
+            sub('b', 25, [2]),
+        ];
+
+        const [revealed] = buildStageMatchups({
+            ...base,
+            submissions,
+            deadlinePassedFor: () => true,
+        });
+        expect(revealed?.home.isAutopick).toBe(true);
+        expect(revealed?.away.isAutopick).toBe(false);
+
+        const [hidden] = buildStageMatchups({
+            ...base,
+            submissions,
+            deadlinePassedFor: () => false,
+        });
+        expect(hidden?.home.isAutopick).toBe(false);
+        expect(hidden?.away.isAutopick).toBe(false);
+    });
 });

@@ -4,7 +4,7 @@ import type { DivisionId, ManagerId } from '../../_shared/types/league-types';
 import type { TeamRoster } from '../../_shared/types/squad-types';
 import type { CupConfig, CupRound, ProcessedCupSheetData } from '../types/cup-types';
 import { type CupSquadPlayer, getCupSquad } from './cup-squad';
-import { findCountingSubmission, findUsedPlayers } from './cup-submission';
+import { AUTOPICK_ADMIN_REASON, findCountingSubmission, findUsedPlayers } from './cup-submission';
 
 /**
  * Auto-select a manager's cup team when they miss a deadline: take the required
@@ -89,7 +89,7 @@ export function planAutopicks(input: {
             leg: round.leg,
             players,
             submittedByAdmin: true,
-            adminReason: 'autopick',
+            adminReason: AUTOPICK_ADMIN_REASON,
         });
         outcome.autopicked.push(candidate.manager);
     }
