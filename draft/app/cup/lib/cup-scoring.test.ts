@@ -63,6 +63,27 @@ describe('buildPlayerNameMap and buildRevealedPicks', () => {
             { code: 999, name: '#999', points: 0 },
         ]);
     });
+
+    it('falls back to FPL player names when player-gw-points is empty or missing a player', () => {
+        const fplPlayersByCode = {
+            12: { web_name: ' Bogle ' },
+            141746: { web_name: 'B.Fernandes' },
+            999: { web_name: '   ' },
+        };
+        const fromEmptySheet = buildPlayerNameMap([], fplPlayersByCode);
+        expect(fromEmptySheet.get(141746)).toBe('B.Fernandes');
+        expect(fromEmptySheet.get(12)).toBe('Bogle');
+        expect(fromEmptySheet.has(999)).toBe(false);
+
+        // When pointsRows has blank webName for code 12, FPL name still survives; non-blank row name is kept.
+        const merged = buildPlayerNameMap(ROWS, {
+            ...fplPlayersByCode,
+            10: { web_name: 'M.Salah' },
+        });
+        expect(merged.get(10)).toBe('Salah');
+        expect(merged.get(12)).toBe('Bogle');
+        expect(merged.get(141746)).toBe('B.Fernandes');
+    });
 });
 
 describe('scoreSubmission', () => {

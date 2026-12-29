@@ -28,6 +28,8 @@ export interface CupOverviewRow {
     /** Resolved player picks in rank order — only populated when revealed. */
     picks: CupRevealedPick[] | null;
     points: number | null;
+    /** True when the revealed counting submission was auto-generated (rule 4.6). */
+    isAutopick: boolean;
 }
 
 /** A qualifier for the knockout stage — a manager and their league rank. */

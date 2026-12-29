@@ -5,7 +5,7 @@ import type { CupRevealedPick } from '../types/cup-page-types';
 import type { CupConfig, CupMatchup, CupRound, ProcessedCupSheetData } from '../types/cup-types';
 import { getGameweekForStage } from './cup-config';
 import { buildGameweekPointsMap, buildRevealedPicks, type PlayerPointsRow, scoreSubmission } from './cup-scoring';
-import { findCountingSubmission } from './cup-submission';
+import { findCountingSubmission, isAutopickSubmission } from './cup-submission';
 
 export interface CupMatchupSide {
     manager: ManagerId | null;
@@ -16,6 +16,8 @@ export interface CupMatchupSide {
     aggregate: number | null;
     /** Picked players for the viewed leg in rank order, only populated when revealed. */
     picks: CupRevealedPick[] | null;
+    /** True when the viewed leg's revealed team was auto-generated (rule 4.6). */
+    isAutopick: boolean;
 }
 
 export interface CupMatchupView {
@@ -75,12 +77,6 @@ export function buildStageMatchups(input: {
         return scoreSubmission(submission.players, pointsMaps.get(gameweek) ?? new Map());
     };
 
-    const picksFor = (manager: ManagerId | null, gameweek: number | null): CupRevealedPick[] | null => {
-        const submission = revealedSubmissionFor(manager, gameweek);
-        if (!submission || gameweek === null) return null;
-        return buildRevealedPicks(submission.players, playerNameByCode, pointsMaps.get(gameweek) ?? new Map());
-    };
-
     const aggregateFor = (manager: ManagerId | null): number | null => {
         if (!manager || !round.twoLegged) return null;
         const legScores = legGameweeks.map((gameweek) => pointsFor(manager, gameweek));
@@ -88,13 +84,20 @@ export function buildStageMatchups(input: {
         return legScores.reduce<number>((total, score) => total + (score ?? 0), 0);
     };
 
-    const side = (manager: ManagerId | null): CupMatchupSide => ({
-        manager,
-        name: manager ? (userNameById.get(manager) ?? manager) : 'BYE',
-        points: pointsFor(manager, round.gameweek),
-        aggregate: aggregateFor(manager),
-        picks: picksFor(manager, round.gameweek),
-    });
+    const side = (manager: ManagerId | null): CupMatchupSide => {
+        const revealedSubmission = revealedSubmissionFor(manager, round.gameweek);
+        const legPoints = pointsMaps.get(round.gameweek) ?? new Map<number, number>();
+        return {
+            manager,
+            name: manager ? (userNameById.get(manager) ?? manager) : 'BYE',
+            points: revealedSubmission ? scoreSubmission(revealedSubmission.players, legPoints) : null,
+            aggregate: aggregateFor(manager),
+            picks: revealedSubmission
+                ? buildRevealedPicks(revealedSubmission.players, playerNameByCode, legPoints)
+                : null,
+            isAutopick: revealedSubmission ? isAutopickSubmission(revealedSubmission) : false,
+        };
+    };
 
     return bracket
         .filter((matchup) =>

@@ -116,8 +116,8 @@ async function originalReadCupSubmissions(): Promise<CupSubmissionRow[]> {
             stage: row.Stage,
             leg: row.Leg,
             players: row.Players,
-            submittedByAdmin: row.SubmittedByAdmin,
-            adminReason: row.AdminReason,
+            submittedByAdmin: row.SubmittedByAdmin ?? false,
+            adminReason: row.AdminReason ?? '',
         }));
     } catch (error) {
         throw createAppError('CUP_READ_ERROR', 'Failed to read cup submissions from sheet', error);

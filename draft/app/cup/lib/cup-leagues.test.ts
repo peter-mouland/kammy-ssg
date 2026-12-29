@@ -1,7 +1,7 @@
 /* Location: app/cup/lib/cup-leagues.test.ts */
 
 import { describe, expect, it } from 'vitest';
-import { buildLeagueTables, generateLeagues, leagueName } from './cup-leagues';
+import { buildLeagueTables, generateLeagues, type LeagueManagerInfo, leagueName } from './cup-leagues';
 import type { CupStanding } from './cup-standings';
 
 /** Deterministic shuffle for tests: reverses instead of randomising. */
@@ -121,5 +121,18 @@ describe('buildLeagueTables', () => {
 
     it('returns no tables when no leagues have been generated', () => {
         expect(buildLeagueTables({ leagues: [], standings, managerInfo })).toEqual([]);
+    });
+
+    it('carries isAutopick onto league entries and defaults it to false', () => {
+        const infoWithAutopick = new Map<string, LeagueManagerInfo>(managerInfo);
+        infoWithAutopick.set('ann', {
+            userName: 'Ann',
+            teamName: 'Ann FC',
+            visibility: 'revealed',
+            isAutopick: true,
+        });
+        const tables = buildLeagueTables({ leagues: [['ann', 'bob']], standings, managerInfo: infoWithAutopick });
+        expect(tables[0]?.entries.find((e) => e.manager === 'ann')?.isAutopick).toBe(true);
+        expect(tables[0]?.entries.find((e) => e.manager === 'bob')?.isAutopick).toBe(false);
     });
 });

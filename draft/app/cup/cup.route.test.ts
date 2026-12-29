@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { CACHE_KEYS } from '../_shared/lib/cache/cache-config';
 import { dataCache } from '../_shared/lib/cache/data-cache.service';
 import { googleAuthHandler, sheetValuesHandler } from '../_shared/test/google-sheets-msw';
+import type { EnhancedPlayerData } from '../_shared/types/player-types';
 import * as route from './cup.route';
 
 /**
@@ -126,10 +127,11 @@ const allTabs = (over: Record<string, (string | number)[][]> = {}) =>
 const server = setupServer(googleAuthHandler, allTabs());
 
 /** The FPL reads sit behind Firestore; seed them through the real cache API. */
-async function seedFpl(gw3End?: string) {
+async function seedFpl(gw3End?: string, players: Partial<EnhancedPlayerData>[] = []) {
     await dataCache.get(CACHE_KEYS.FPL.EVENTS, async () => events(gw3End));
     await dataCache.get(CACHE_KEYS.FPL.FIXTURES, async () => []);
     await dataCache.get(CACHE_KEYS.FPL.TEAMS, async () => [{ code: 14, name: 'Liverpool', id: 1, short_name: 'LIV' }]);
+    await dataCache.get(CACHE_KEYS.FPL.PLAYERS, async () => players);
 }
 
 /** A request for the cup page, optionally at a specific gameweek. */
@@ -212,6 +214,73 @@ describe('the cup page loader', () => {
             { code: 223340, name: 'Saliba', points: 6 },
         ]);
         expect(ann?.points).toBe(15);
+        expect(ann?.isAutopick).toBe(false);
+    });
+
+    it('resolves revealed player names from FPL players even when player-gw-points is empty and flags autopicks', async () => {
+        dataCache.clear();
+        await seedFpl(FINISHED, [
+            { code: 141746, web_name: 'B.Fernandes' },
+            { code: 226182, web_name: 'Bogle' },
+        ]);
+        server.use(
+            allTabs({
+                CupConfig: [...CUP_CONFIG_TAB, ['leagueSize', '2'], ['leagues', 'ann,bob']],
+                'player-gw-points': [['playerCode', 'webName', 'position', 'teamName']],
+                Cup: [
+                    CUP_TAB[0],
+                    [
+                        '',
+                        '2026-08-12T10:00:00Z',
+                        'ann',
+                        'premierLeague',
+                        '3',
+                        'league',
+                        '1',
+                        '141746,226182',
+                        'TRUE',
+                        'autopick',
+                    ],
+                    // Google Sheets omits trailing empty cells, so AdminReason is absent on manual rows.
+                    ['', '2026-08-12T10:05:00Z', 'bob', 'championship', '3', 'league', '1', '141746', 'FALSE'],
+                ],
+            }),
+        );
+
+        const pageData = await load('?gameweek=3');
+        const ann = pageData.rows.find((row) => row.manager === 'ann');
+        const bob = pageData.rows.find((row) => row.manager === 'bob');
+        const leagueAnn = pageData.leagueTables[0]?.entries.find((entry) => entry.manager === 'ann');
+        const leagueBob = pageData.leagueTables[0]?.entries.find((entry) => entry.manager === 'bob');
+
+        expect(ann?.picks).toEqual([
+            { code: 141746, name: 'B.Fernandes', points: 0 },
+            { code: 226182, name: 'Bogle', points: 0 },
+        ]);
+        expect(ann?.isAutopick).toBe(true);
+        expect(bob?.picks).toEqual([{ code: 141746, name: 'B.Fernandes', points: 0 }]);
+        expect(bob?.isAutopick).toBe(false);
+        expect(leagueAnn?.isAutopick).toBe(true);
+        expect(leagueAnn?.picks).toEqual(ann?.picks);
+        expect(leagueBob?.isAutopick).toBe(false);
+    });
+
+    it('degrades gracefully to player-gw-points names when FPL players cache is unavailable', async () => {
+        dataCache.clear();
+        await dataCache.get(CACHE_KEYS.FPL.EVENTS, async () => events(FINISHED));
+        await dataCache.get(CACHE_KEYS.FPL.FIXTURES, async () => []);
+        await dataCache.get(CACHE_KEYS.FPL.TEAMS, async () => [
+            { code: 14, name: 'Liverpool', id: 1, short_name: 'LIV' },
+        ]);
+        // Leave CACHE_KEYS.FPL.PLAYERS unseeded so getPlayersByCode() rejects/degrades to {}.
+
+        const pageData = await load('?gameweek=3');
+        const ann = pageData.rows.find((row) => row.manager === 'ann');
+
+        expect(ann?.picks).toEqual([
+            { code: 118748, name: 'Salah', points: 9 },
+            { code: 223340, name: 'Saliba', points: 6 },
+        ]);
     });
 
     it('includes play-off rounds in the selector and scores play-off matchups once revealed', async () => {
@@ -221,6 +290,7 @@ describe('the cup page loader', () => {
         await dataCache.get(CACHE_KEYS.FPL.TEAMS, async () => [
             { code: 14, name: 'Liverpool', id: 1, short_name: 'LIV' },
         ]);
+        await dataCache.get(CACHE_KEYS.FPL.PLAYERS, async () => [{ code: 226182, web_name: 'Bogle' }]);
         server.use(
             allTabs({
                 CupBracket: [
@@ -230,7 +300,18 @@ describe('the cup page loader', () => {
                 Cup: [
                     CUP_TAB[0],
                     ['Y', '2026-08-12T10:00:00Z', 'ann', 'premierLeague', '11', 'playoff', '1', '118748', 'FALSE', ''],
-                    ['Y', '2026-08-12T10:00:00Z', 'bob', 'championship', '11', 'playoff', '1', '223340', 'FALSE', ''],
+                    [
+                        '',
+                        '2026-08-12T10:00:00Z',
+                        'bob',
+                        'championship',
+                        '11',
+                        'playoff',
+                        '1',
+                        '223340,226182',
+                        'TRUE',
+                        'autopick',
+                    ],
                 ],
                 'player-gw-points': [
                     ['playerCode', 'webName', 'position', 'teamName', 'gw-11'],
@@ -249,7 +330,13 @@ describe('the cup page loader', () => {
         expect(pageData.stageMatchups).toHaveLength(1);
         expect(pageData.stageMatchups[0]?.home.points).toBe(12);
         expect(pageData.stageMatchups[0]?.home.picks).toEqual([{ code: 118748, name: 'Salah', points: 12 }]);
+        expect(pageData.stageMatchups[0]?.home.isAutopick).toBe(false);
         expect(pageData.stageMatchups[0]?.away.points).toBe(5);
+        expect(pageData.stageMatchups[0]?.away.isAutopick).toBe(true);
+        expect(pageData.stageMatchups[0]?.away.picks).toEqual([
+            { code: 223340, name: 'Saliba', points: 5 },
+            { code: 226182, name: 'Bogle', points: 0 },
+        ]);
     });
 
     // There is no admin approval flow: a normal submission sits at status '' and

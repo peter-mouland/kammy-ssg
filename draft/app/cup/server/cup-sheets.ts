@@ -45,6 +45,7 @@ export async function readCupSubmissions(): Promise<ProcessedCupSheetData[]> {
         ...row,
         status: parseSubmissionStatus(row.status),
         stage: row.stage as CupStageId,
+        adminReason: row.adminReason ?? '',
     }));
 }
 

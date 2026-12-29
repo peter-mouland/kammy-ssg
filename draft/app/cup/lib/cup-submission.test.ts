@@ -8,6 +8,7 @@ import {
     findUsedPlayers,
     findUsedPlayersByGameweek,
     formatOutOfSquadReason,
+    isAutopickSubmission,
     latestCountingSubmissions,
     validateCupSubmission,
 } from './cup-submission';
@@ -287,5 +288,18 @@ describe('findUsedPlayers', () => {
                 round({ stage: 'final', leg: 1, gameweek: 33, twoLegged: false }),
             ),
         ).toEqual({});
+    });
+});
+
+describe('isAutopickSubmission', () => {
+    it('recognises autopick adminReason regardless of case or surrounding whitespace', () => {
+        expect(isAutopickSubmission({ adminReason: 'autopick' })).toBe(true);
+        expect(isAutopickSubmission({ adminReason: ' Autopick ' })).toBe(true);
+    });
+
+    it('returns false for manual submissions, omitted cells, and non-autopick admin reasons', () => {
+        expect(isAutopickSubmission({ adminReason: '' })).toBe(false);
+        expect(isAutopickSubmission({ adminReason: undefined as unknown as string })).toBe(false);
+        expect(isAutopickSubmission({ adminReason: 'Out-of-squad pick: Palmer (1)' })).toBe(false);
     });
 });

@@ -62,6 +62,8 @@ export interface CupLeagueTableEntry {
     rank: number | null;
     disqualified: boolean;
     visibility: CupTeamVisibility;
+    /** True when this gameweek's revealed team was auto-generated (rule 4.6). */
+    isAutopick: boolean;
 }
 
 export interface CupLeagueTable {
@@ -77,6 +79,8 @@ export interface LeagueManagerInfo {
     points?: number | null;
     /** This gameweek's revealed picks in rank order. */
     picks?: CupRevealedPick[] | null;
+    /** True when this gameweek's revealed team was auto-generated. */
+    isAutopick?: boolean;
 }
 
 /**
@@ -108,6 +112,7 @@ export function buildLeagueTables(input: {
                     rank: standing?.rank ?? null,
                     disqualified: standing?.disqualified ?? false,
                     visibility: info.visibility,
+                    isAutopick: info.isAutopick ?? false,
                 };
             })
             .filter((entry): entry is CupLeagueTableEntry => entry !== null)

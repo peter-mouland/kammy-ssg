@@ -94,8 +94,27 @@
     gap: var(--spacing-1);
 }
 
+.revealedHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-2);
+}
+
 .revealed {
     color: var(--color-success-text);
+    font-weight: var(--font-weight-medium);
+}
+
+.autopickBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 var(--spacing-2);
+    border: 1px solid var(--color-warning-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-warning-light);
+    color: var(--color-warning-text);
+    font-size: var(--font-xs);
     font-weight: var(--font-weight-medium);
 }
 
@@ -159,13 +178,29 @@
     border-top: 1px solid var(--color-gray-100);
 }
 
-.revealedPicks.home {
+.matchupSidePicks {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-1);
+}
+
+.matchupSidePicks.home {
     grid-column: 1;
+    align-items: flex-end;
+}
+
+.matchupSidePicks.away {
+    grid-column: 2;
+    align-items: flex-start;
+}
+
+.revealedPicks.home {
+    align-self: stretch;
     justify-content: flex-end;
 }
 
 .revealedPicks.away {
-    grid-column: 2;
+    align-self: stretch;
     justify-content: flex-start;
 }
 

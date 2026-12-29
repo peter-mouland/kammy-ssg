@@ -140,14 +140,7 @@ export function validateCupSubmission(params: {
     /** Players used in unrevealed (still-open) stage rounds — enforced without echoing codes. */
     hiddenUsedPlayers?: number[];
 }): CupSubmissionValidation {
-    const {
-        players,
-        playersRequired,
-        squadCodes,
-        catalogCodes,
-        usedPlayers = [],
-        hiddenUsedPlayers = [],
-    } = params;
+    const { players, playersRequired, squadCodes, catalogCodes, usedPlayers = [], hiddenUsedPlayers = [] } = params;
     const errors: string[] = [];
 
     if (players.length !== playersRequired) {
@@ -203,4 +196,12 @@ export function formatOutOfSquadReason(outOfSquadPlayers: number[], nameByCode: 
         return name ? `${name} (${code})` : String(code);
     });
     return `Out-of-squad pick: ${labels.join(', ')}`;
+}
+
+/** Audit reason written to `AdminReason` for rule 4.6 auto-generated submissions. */
+export const AUTOPICK_ADMIN_REASON = 'autopick';
+
+/** Whether a submission was auto-generated for a manager who missed the deadline (rule 4.6). */
+export function isAutopickSubmission(submission: Pick<ProcessedCupSheetData, 'adminReason'>): boolean {
+    return (submission.adminReason ?? '').trim().toLowerCase() === AUTOPICK_ADMIN_REASON;
 }
