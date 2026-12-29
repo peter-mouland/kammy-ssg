@@ -85,15 +85,36 @@ describe('buildStageFixturesByTeamCode', () => {
             { gameweek: 28, fixtures: [] },
         ]);
     });
+
+    it('handles undated fixtures (null kickoff_time) and unknown opponent ids cleanly', () => {
+        const undated = [
+            {
+                event: 24,
+                team_h: 1,
+                team_a: 99,
+                team_h_difficulty: 2,
+                team_a_difficulty: 3,
+                kickoff_time: null,
+                started: false,
+                finished: false,
+                team_h_score: 0,
+                team_a_score: 0,
+            },
+        ] as unknown as FplFixtureData[];
+
+        const result = buildStageFixturesByTeamCode(undated, TEAMS, [24]);
+        expect(result[3]).toEqual([{ gameweek: 24, fixtures: [{ opponent: '?', isHome: true, difficulty: 2 }] }]);
+    });
 });
 
 describe('buildCupStageGameweeks', () => {
     const events = [
-        { fplEvent: { id: 24, finished: true }, end: new Date('2026-01-10T11:00:00Z') },
-        { fplEvent: { id: 26, finished: false }, end: new Date('2026-02-01T11:00:00Z') },
+        { fplEvent: { id: 24, finished: false }, end: new Date('2026-01-10T11:00:00Z') },
+        // Frozen finished: true from a captured season fixture must NOT mark an upcoming round Done.
+        { fplEvent: { id: 26, finished: true }, end: new Date('2026-02-01T11:00:00Z') },
     ] as unknown as GameWeekData[];
 
-    it('labels two-legged knockout columns with leg numbers and marks completed legs', () => {
+    it('labels two-legged knockout columns with legLabel and derives isCompleted strictly from the clock', () => {
         const result = buildCupStageGameweeks(
             { stage: 'r16', leg: 2, gameweek: 26, playersRequired: 4, twoLegged: true },
             [24, 26],
@@ -102,19 +123,23 @@ describe('buildCupStageGameweeks', () => {
         );
 
         expect(result).toEqual([
-            { gameweek: 24, label: 'L1 · GW24', isCurrent: false, isCompleted: true },
-            { gameweek: 26, label: 'L2 · GW26', isCurrent: true, isCompleted: false },
+            { gameweek: 24, label: 'L1 · GW24', legLabel: 'L1', isCurrent: false, isCompleted: true },
+            { gameweek: 26, label: 'L2 · GW26', legLabel: 'L2', isCurrent: true, isCompleted: false },
         ]);
     });
 
-    it('labels league stage columns with GW numbers', () => {
+    it('labels league stage columns with GW numbers and treats missing events as not completed', () => {
         const result = buildCupStageGameweeks(
             { stage: 'league', leg: 1, gameweek: 26, playersRequired: 4, twoLegged: false },
-            [24, 26],
+            [24, 26, 29],
             events,
             new Date('2026-01-20T12:00:00Z'),
         );
 
-        expect(result.map((g) => g.label)).toEqual(['GW24', 'GW26']);
+        expect(result).toEqual([
+            { gameweek: 24, label: 'GW24', isCurrent: false, isCompleted: true },
+            { gameweek: 26, label: 'GW26', isCurrent: true, isCompleted: false },
+            { gameweek: 29, label: 'GW29', isCurrent: false, isCompleted: false },
+        ]);
     });
 });

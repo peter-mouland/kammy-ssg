@@ -56,7 +56,6 @@ function makeData(gameweek: number, userId = 'ann', overrides: Partial<CupSubmit
         squadGameweek: null,
         hasPendingTransfers: false,
         existingPlayers: gameweek === 1 && userId === 'ann' ? [101] : [],
-        usedPlayers: gameweek === 2 && userId === 'ann' ? [101] : [],
         usedPlayersByGameweek: gameweek === 2 && userId === 'ann' ? { 101: 1 } : {},
         submissionOpen: true,
         deadline: '2099-01-01T11:00:00Z',
@@ -121,7 +120,7 @@ describe('CupSubmitPage', () => {
                 loader: ({ request }) => {
                     const url = new URL(request.url);
                     const gw = Number.parseInt(url.searchParams.get('gameweek') ?? '2', 10);
-                    return makeData(gw, 'ann', { existingPlayers: [], usedPlayers: [], usedPlayersByGameweek: {} });
+                    return makeData(gw, 'ann', { existingPlayers: [], usedPlayersByGameweek: {} });
                 },
                 Component: CupSubmitPage,
             },
@@ -182,7 +181,6 @@ describe('CupSubmitPage', () => {
                         squadGameweek: 1,
                         hasPendingTransfers: true,
                         existingPlayers: [],
-                        usedPlayers: [],
                         usedPlayersByGameweek: {},
                         squad: [
                             { code: 101, name: 'Salah', position: 'wa', isSub: false, isPending: false },
@@ -210,7 +208,6 @@ describe('CupSubmitPage', () => {
                         squadGameweek: 1,
                         hasPendingTransfers: true,
                         existingPlayers: [101, 102, 103, 104], // 104 was transferred out for 205
-                        usedPlayers: [],
                         usedPlayersByGameweek: {},
                         squad: [
                             { code: 101, name: 'Salah', position: 'wa', isSub: false, isPending: false },
@@ -236,11 +233,32 @@ describe('CupSubmitPage', () => {
         expect((screen.getByRole('button', { name: 'Submit team' }) as HTMLButtonElement).disabled).toBe(false);
     });
 
-    it('renders stage fixture headers with Done on completed legs, per-player fixtures, Used GW badge, and tray removal', async () => {
+    it('renders stage fixture headers with Done on completed legs, per-player fixtures, blank/DGW, disabled Used GW row, and tray removal', async () => {
         const Stub = createRoutesStub([
             {
                 path: '/cup/submit',
-                loader: () => makeData(2, 'ann', { existingPlayers: [102] }),
+                loader: () =>
+                    makeData(2, 'ann', {
+                        existingPlayers: [102],
+                        stageFixturesByTeamCode: {
+                            14: [
+                                { gameweek: 1, fixtures: [{ opponent: 'CHE', isHome: true, difficulty: 3 }] },
+                                {
+                                    gameweek: 2,
+                                    fixtures: [
+                                        { opponent: 'ARS', isHome: false, difficulty: 5 },
+                                        { opponent: 'EVE', isHome: true, difficulty: 2 },
+                                    ],
+                                },
+                                { gameweek: 3, fixtures: [] },
+                            ],
+                            3: [
+                                { gameweek: 1, fixtures: [{ opponent: 'WOL', isHome: true, difficulty: 2 }] },
+                                { gameweek: 2, fixtures: [{ opponent: 'LIV', isHome: true, difficulty: 4 }] },
+                                { gameweek: 3, fixtures: [{ opponent: 'NFO', isHome: false, difficulty: 2 }] },
+                            ],
+                        },
+                    }),
                 Component: CupSubmitPage,
             },
         ]);
@@ -253,15 +271,49 @@ describe('CupSubmitPage', () => {
         expect(screen.getByText('Done')).toBeDefined();
         expect(screen.getByText('GW2')).toBeDefined();
         expect(screen.getByText('GW3')).toBeDefined();
-        // Per-player fixtures (home uppercase, away lowercase, completed tooltip)
+        // Per-player fixtures: completed tooltip, double gameweek (2 matches in GW2), blank GW3
         expect(screen.getByTitle('GW1: CHE at home, difficulty 3 (completed)')).toBeDefined();
         expect(screen.getByText('ars')).toBeDefined();
+        expect(screen.getByTitle('GW2: EVE at home, difficulty 2')).toBeDefined();
+        expect(screen.getByTitle('No game in GW3')).toBeDefined();
         expect(screen.getByTitle('GW2: LIV at home, difficulty 4')).toBeDefined();
-        // Used in earlier gameweek lock badge
+        // Used in earlier gameweek lock badge AND row is disabled
         expect(screen.getByText('Used GW1')).toBeDefined();
+        expect((screen.getByRole('button', { name: /Salah/ }) as HTMLButtonElement).disabled).toBe(true);
         // Removing from the selected team tray updates counter
         expect(screen.getByText('Selected 1 / 4')).toBeDefined();
         fireEvent.click(screen.getByRole('button', { name: 'Remove Saka' }));
         expect(screen.getByText('Selected 0 / 4')).toBeDefined();
+    });
+
+    it('hides tray removal buttons and disables rows on a closed round, and hides the tray when squad is empty', async () => {
+        const ClosedStub = createRoutesStub([
+            {
+                path: '/cup/submit',
+                loader: () => makeData(1, 'ann', { submissionOpen: false, existingPlayers: [101] }),
+                Component: CupSubmitPage,
+            },
+        ]);
+
+        const { unmount } = render(<ClosedStub initialEntries={['/cup/submit?gameweek=1']} />);
+        await waitFor(() => {
+            expect(screen.getByText('Selected 1 / 4')).toBeDefined();
+        });
+        expect(screen.queryByRole('button', { name: 'Remove Salah' })).toBeNull();
+        expect((screen.getByRole('button', { name: /Saka/ }) as HTMLButtonElement).disabled).toBe(true);
+        unmount();
+
+        const EmptyStub = createRoutesStub([
+            {
+                path: '/cup/submit',
+                loader: () => makeData(1, 'ann', { squad: [], existingPlayers: [], usedPlayersByGameweek: {} }),
+                Component: CupSubmitPage,
+            },
+        ]);
+        render(<EmptyStub initialEntries={['/cup/submit?gameweek=1']} />);
+        await waitFor(() => {
+            expect(screen.getByText(/no squad is available for your division yet/i)).toBeDefined();
+        });
+        expect(screen.queryByRole('button', { name: 'Submit team' })).toBeNull();
     });
 });

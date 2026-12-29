@@ -6,6 +6,7 @@ import {
     getGameweekForStage,
     getOtherLegGameweek,
     getRoundForGameweek,
+    getStageGameweeks,
     parseAndValidateCupConfigForm,
     parseCupConfig,
     parseStrictGameweekList,
@@ -158,17 +159,20 @@ describe('parse/serialize config rows (sheet round-trip)', () => {
 });
 
 describe('getStageGameweeks', () => {
-    it('returns sorted league gameweeks, knockout leg pairs, final, and play-off gameweeks', async () => {
-        const { getStageGameweeks } = await import('./cup-config');
+    it('returns sorted deduplicated league gameweeks, configured knockout leg pairs, final, and play-off gameweeks', () => {
         expect(
             getStageGameweeks(
-                { ...CONFIG, league: [23, 21, 22] },
+                { ...CONFIG, league: [23, 21, 21, 22] },
                 { stage: 'league', leg: 1, gameweek: 22, playersRequired: 4, twoLegged: false },
             ),
         ).toEqual([21, 22, 23]);
+        // Preserves configured [leg1, leg2] order so L1/L2 column labels match resolveCupRounds.
         expect(
-            getStageGameweeks(CONFIG, { stage: 'sf', leg: 2, gameweek: 32, playersRequired: 4, twoLegged: true }),
-        ).toEqual([30, 32]);
+            getStageGameweeks(
+                { ...CONFIG, sf: [32, 30] },
+                { stage: 'sf', leg: 2, gameweek: 30, playersRequired: 4, twoLegged: true },
+            ),
+        ).toEqual([32, 30]);
         expect(
             getStageGameweeks(CONFIG, { stage: 'final', leg: 1, gameweek: 33, playersRequired: 6, twoLegged: false }),
         ).toEqual([33]);

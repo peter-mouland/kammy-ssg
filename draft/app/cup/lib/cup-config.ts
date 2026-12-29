@@ -113,17 +113,18 @@ export function getOtherLegGameweek(config: CupConfig, round: CupRound): number 
 }
 
 /**
- * All gameweeks belonging to `round`'s stage, in chronological order:
- * all League gameweeks (e.g. `[21, 22, 23]` or non-contiguous `[12, 14, 15]`),
- * both legs of a two-legged knockout (`r16`/`qf`/`sf`), or the single gameweek
- * of the Final / a play-off.
+ * All gameweeks belonging to `round`'s stage:
+ * - League: deduplicated and sorted ascending (e.g. `[12, 14, 15]`).
+ * - Two-legged knockouts (`r16`/`qf`/`sf`): deduplicated in configured `[leg1, leg2]`
+ *   order so `L1`/`L2` column labels always agree with `resolveCupRounds`.
+ * - Final / play-off: the single gameweek.
  */
 export function getStageGameweeks(config: CupConfig, round: CupRound): number[] {
     if (round.stage === 'league') {
-        return [...config.league].filter((gw) => !Number.isNaN(gw)).sort((a, b) => a - b);
+        return [...new Set(config.league.filter((gw) => !Number.isNaN(gw)))].sort((a, b) => a - b);
     }
     if (round.stage === 'r16' || round.stage === 'qf' || round.stage === 'sf') {
-        return [...config[round.stage]].filter((gw) => !Number.isNaN(gw)).sort((a, b) => a - b);
+        return [...new Set(config[round.stage].filter((gw) => !Number.isNaN(gw)))];
     }
     if (round.stage === 'final') {
         return Number.isNaN(config.final) ? [] : [config.final];
