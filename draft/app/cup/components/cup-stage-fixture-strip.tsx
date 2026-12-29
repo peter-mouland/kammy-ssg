@@ -57,8 +57,8 @@ interface CupStageFixtureStripProps {
 /**
  * One player's club fixtures across every gameweek in the viewed cup stage.
  * Uses phrasing-only elements (`<span>`) so it can live inside a `<button>` row.
- * Completed legs render greyed out; the active round column is highlighted;
- * doubles stack vertically and blanks render a muted dash.
+ * Completed legs render greyed out and crossed through; the active round is
+ * highlighted in the header; doubles stack vertically and blanks render a dash.
  */
 export function CupStageFixtureStrip({ stageGameweeks, teamGameweeks }: CupStageFixtureStripProps) {
     if (stageGameweeks.length === 0) return null;
@@ -69,9 +69,7 @@ export function CupStageFixtureStrip({ stageGameweeks, teamGameweeks }: CupStage
         <span className={styles.strip}>
             {stageGameweeks.map((gw) => {
                 const matches = fixturesByGameweek.get(gw.gameweek);
-                const cellClass = `${styles.gameweekCell} ${gw.isCurrent ? styles.currentCell : ''} ${
-                    gw.isCompleted ? styles.completedCell : ''
-                }`;
+                const cellClass = `${styles.gameweekCell} ${gw.isCompleted ? styles.completedCell : ''}`;
 
                 if (!matches) {
                     return (
