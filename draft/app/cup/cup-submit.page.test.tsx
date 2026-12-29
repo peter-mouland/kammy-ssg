@@ -166,4 +166,38 @@ describe('CupSubmitPage', () => {
         });
         expect(screen.getByText('pending')).toBeDefined();
     });
+
+    it('drops previously submitted picks removed by a pending transfer so the manager can pick a replacement', async () => {
+        const Stub = createRoutesStub([
+            {
+                path: '/cup/submit',
+                loader: () =>
+                    makeData(2, 'ann', {
+                        squadGameweek: 1,
+                        hasPendingTransfers: true,
+                        existingPlayers: [101, 102, 103, 104], // 104 was transferred out for 205
+                        usedPlayers: [],
+                        squad: [
+                            { code: 101, name: 'Salah', position: 'wa', isSub: false, isPending: false },
+                            { code: 102, name: 'Saka', position: 'wa', isSub: false, isPending: false },
+                            { code: 103, name: 'Raya', position: 'gk', isSub: false, isPending: false },
+                            { code: 205, name: 'Palmer', position: 'wa', isSub: false, isPending: true },
+                        ],
+                    }),
+                Component: CupSubmitPage,
+            },
+        ]);
+
+        render(<Stub initialEntries={['/cup/submit?gameweek=2']} />);
+
+        await waitFor(() => {
+            expect(screen.getByText('Selected 3 / 4')).toBeDefined();
+        });
+        expect(screen.getByText(/1 previously submitted player is no longer in your projected squad/i)).toBeDefined();
+        expect((screen.getByRole('button', { name: 'Submit team' }) as HTMLButtonElement).disabled).toBe(true);
+
+        fireEvent.click(screen.getByRole('button', { name: /Palmer/ }));
+        expect(screen.getByText('Selected 4 / 4')).toBeDefined();
+        expect((screen.getByRole('button', { name: 'Submit team' }) as HTMLButtonElement).disabled).toBe(false);
+    });
 });

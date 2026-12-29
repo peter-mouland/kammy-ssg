@@ -9,7 +9,7 @@ export interface CupSquadPlayer {
     name: string;
     position: CustomPosition;
     isSub: boolean;
-    /** True when this player is only in the squad via an as-yet-unconfirmed (pending) sub. */
+    /** True when this player is only in the squad via an as-yet-unconfirmed (pending) transfer, trade or returning loan. */
     isPending: boolean;
 }
 
@@ -32,9 +32,9 @@ const SELECTABLE_SLOTS: PositionSlotKey[] = [
 
 /**
  * Build the list of players a manager can pick from, based on their roster.
- * `pendingPlayerCodes` are players who are only present via a pending sub — they
- * are shown (so the manager sees their likely team) but flagged as pending so the
- * UI can signal that the pick may still change.
+ * `pendingPlayerCodes` are players who are only present via a pending transfer,
+ * trade, or returning loan — they are shown (so the manager sees their likely team)
+ * but flagged as pending so the UI can signal that the pick may still change.
  */
 export function getCupSquad(roster: TeamRoster, pendingPlayerCodes: Set<number> = new Set()): CupSquadPlayer[] {
     const squad: CupSquadPlayer[] = [];

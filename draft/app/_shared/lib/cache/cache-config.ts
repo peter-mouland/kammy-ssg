@@ -32,7 +32,9 @@ const CACHE_TTL = {
     SHEETS_DRAFT_STATE: 2 * 60 * 1000, // 2 minutes - draft state changes during drafts (reduced from 5 min)
     SHEETS_DRAFT_ORDERS: 24 * 60 * 60 * 1000, // 24 hours - draft order set before draft
     SHEETS_DRAFT: 2 * 60 * 1000, // 2 minutes - draft picks change during drafts (reduced from 5 min)
-    SHEETS_TRANSFERS: 30 * 1000, // 30s - can change during drafts
+    // 30s - read by /transfers, /admin/transfers, and /cup/submit (projected squad).
+    // Invalidated immediately on transfer submission/approval via TRANSFERS_UPDATED(divisionId).
+    SHEETS_TRANSFERS: 30 * 1000,
     SHEETS_PLAYERS: 24 * 60 * 60 * 1000, // 24 hours - player positions might be updated
     SHEETS_CUP: 30 * 1000, // 30s - cup submissions change up to the deadline
     SHEETS_CUP_CONFIG: 5 * 60 * 1000, // 5 min - stage->gameweek map, changed rarely by admin

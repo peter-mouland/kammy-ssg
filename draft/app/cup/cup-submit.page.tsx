@@ -23,7 +23,14 @@ function CupSubmitPicker({
     data: CupSubmitPageData & { selectedUserId: string; round: NonNullable<CupSubmitPageData['round']> };
     isSubmitting: boolean;
 }) {
-    const [selected, setSelected] = useState<number[]>(data.existingPlayers);
+    const squadCodes = new Set(data.squad.map((player) => player.code));
+    // Drop previously submitted picks that are no longer in the manager's projected
+    // squad (e.g. transferred out after submitting) so the manager is not locked out
+    // of picking a replacement.
+    const initialSelected = data.existingPlayers.filter((code) => squadCodes.has(code));
+    const removedExistingCount = data.existingPlayers.length - initialSelected.length;
+
+    const [selected, setSelected] = useState<number[]>(initialSelected);
     const required = data.round.playersRequired;
     const usedPlayers = new Set(data.usedPlayers);
 
@@ -41,9 +48,16 @@ function CupSubmitPicker({
                 Selected {selected.length} / {required}
             </p>
             <p className={styles.notice}>Pick in rank order — your first pick settles tied scores first (rule 4.7).</p>
+            {removedExistingCount > 0 ? (
+                <p className={styles.notice}>
+                    {removedExistingCount} previously submitted{' '}
+                    {removedExistingCount === 1 ? 'player is' : 'players are'} no longer in your projected squad — pick{' '}
+                    {removedExistingCount === 1 ? 'a replacement' : 'replacements'} and resubmit.
+                </p>
+            ) : null}
             {data.hasPendingTransfers ? (
                 <p className={styles.notice}>
-                    Showing your projected squad including pending transfers/swaps
+                    Showing your projected squad including pending transfers, trades or loans
                     {data.squadGameweek ? ` (based on GW${data.squadGameweek})` : ''}. Transfers are confirmed at the
                     deadline.
                 </p>

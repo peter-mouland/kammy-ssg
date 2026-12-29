@@ -139,7 +139,7 @@ describe('getProjectedCupSquad', () => {
         expect(result?.squad.find((p) => p.code === 101)?.isPending).toBe(false);
     });
 
-    it('projects current open-gameweek transfers when picking early for a future cup round', async () => {
+    it('projects current open-gameweek transfers when viewing a future cup round', async () => {
         await seedWorld();
         store.append('premierLeague-transfers', [
             ['', '2026-01-05T12:00:00Z', 'ann', 'MidOut', '104', 'MidIn', '205', 'Transfer', '', '', ''],
@@ -173,6 +173,67 @@ describe('getProjectedCupSquad', () => {
         expect(result?.hasPendingTransfers).toBe(false);
         expect(result?.squadGameweek).toBeNull();
         expect(result?.squad.map((p) => p.code)).toEqual([101, 102, 103, 104]);
+    });
+
+    it('does not project next open-gameweek transfers onto a past uncommitted round', async () => {
+        await seedWorld();
+        // GW3 deadline has passed and selection rolled over to GW4, while GW3 is not committed yet (latest doc is GW2).
+        const gw3Closed = makeEvent(3, '2020-01-03T00:00:00Z', '2020-01-04T00:00:00Z');
+        const gw4Open = makeEvent(4, '2020-01-04T00:00:00Z', '2099-01-01T00:00:00Z');
+        dataCache.clear();
+        await dataCache.get(CACHE_KEYS.FPL.EVENTS, async () => [
+            makeEvent(1, '2020-01-01T00:00:00Z', '2020-01-02T00:00:00Z'),
+            GW2,
+            gw3Closed,
+            gw4Open,
+        ]);
+        await dataCache.get(CACHE_KEYS.FPL.PLAYERS, async () => [
+            makePlayer(101, 'Keeper', 'gk'),
+            makePlayer(102, 'Back', 'cb'),
+            makePlayer(103, 'Fullback', 'fb'),
+            makePlayer(104, 'MidOut', 'mid'),
+            makePlayer(205, 'MidIn', 'mid'),
+        ]);
+        store.append('premierLeague-transfers', [
+            ['', '2026-01-05T12:00:00Z', 'ann', 'MidOut', '104', 'MidIn', '205', 'Transfer', '', '', ''],
+        ]);
+
+        const result = await getProjectedCupSquad({
+            divisionId: 'premierLeague',
+            managerId: 'ann',
+            roundGameweek: 3,
+            selectionGameweekData: gw4Open,
+        });
+
+        expect(result?.hasPendingTransfers).toBe(false);
+        expect(result?.squadGameweek).toBe(2);
+        expect(result?.squad.map((p) => p.code)).toEqual([101, 102, 103, 104]);
+    });
+
+    it('projects a contested pending transfer only onto the first valid claimant', async () => {
+        await seedWorld();
+        store.append('premierLeague-transfers', [
+            ['', '2026-01-05T12:00:00Z', 'ann', 'MidOut', '104', 'MidIn', '205', 'Transfer', '', '', ''],
+            ['', '2026-01-05T12:05:00Z', 'bob', 'BobMid', '304', 'MidIn', '205', 'Transfer', '', '', ''],
+        ]);
+
+        const ann = await getProjectedCupSquad({
+            divisionId: 'premierLeague',
+            managerId: 'ann',
+            roundGameweek: 3,
+            selectionGameweekData: GW3,
+        });
+        const bob = await getProjectedCupSquad({
+            divisionId: 'premierLeague',
+            managerId: 'bob',
+            roundGameweek: 3,
+            selectionGameweekData: GW3,
+        });
+
+        expect(ann?.squad.map((p) => p.code)).toContain(205);
+        expect(ann?.squad.find((p) => p.code === 205)?.isPending).toBe(true);
+        expect(bob?.hasPendingTransfers).toBe(false);
+        expect(bob?.squad.map((p) => p.code)).toEqual([301, 304]);
     });
 
     it('projects a pending loan-in onto the borrower squad and marks the loaned player as pending', async () => {
