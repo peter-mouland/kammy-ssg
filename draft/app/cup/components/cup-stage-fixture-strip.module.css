@@ -1,0 +1,131 @@
+/* Location: app/cup/components/cup-stage-fixture-strip.module.css */
+
+.strip {
+    display: grid;
+    gap: var(--spacing-1);
+    align-items: stretch;
+}
+
+.cols1 {
+    grid-template-columns: minmax(3.25rem, 1fr);
+}
+
+.cols2 {
+    grid-template-columns: repeat(2, minmax(3.25rem, 1fr));
+}
+
+.cols3 {
+    grid-template-columns: repeat(3, minmax(2.75rem, 1fr));
+}
+
+.cols4 {
+    grid-template-columns: repeat(4, minmax(2.5rem, 1fr));
+}
+
+.headerCell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-1);
+    padding: var(--spacing-1);
+    border-radius: var(--radius-sm);
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-gray-600);
+    text-align: center;
+}
+
+.currentHeader {
+    background-color: var(--color-primary-light);
+    color: var(--color-primary-hover);
+}
+
+.completedHeader {
+    color: var(--color-gray-400);
+}
+
+.headerLabel {
+    white-space: nowrap;
+}
+
+.doneBadge {
+    font-size: var(--font-2xs);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-gray-500);
+    background-color: var(--color-gray-100);
+    border-radius: var(--radius-sm);
+    padding: 0 var(--spacing-1);
+}
+
+.gameweekCell {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--spacing-1);
+    padding: var(--spacing-1);
+    border-radius: var(--radius-sm);
+}
+
+.currentCell {
+    background-color: var(--color-primary-light);
+}
+
+.completedCell {
+    opacity: 0.55;
+}
+
+.fixture {
+    display: block;
+    padding: var(--spacing-1);
+    border-radius: var(--radius-sm);
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-semibold);
+    text-align: center;
+    white-space: nowrap;
+    background-color: var(--color-fdr-3);
+    color: var(--color-fdr-3-text);
+}
+
+.difficulty1 {
+    background-color: var(--color-fdr-1);
+    color: var(--color-fdr-1-text);
+}
+
+.difficulty2 {
+    background-color: var(--color-fdr-2);
+    color: var(--color-fdr-2-text);
+}
+
+.difficulty3 {
+    background-color: var(--color-fdr-3);
+    color: var(--color-fdr-3-text);
+}
+
+.difficulty4 {
+    background-color: var(--color-fdr-4);
+    color: var(--color-fdr-4-text);
+}
+
+.difficulty5 {
+    background-color: var(--color-fdr-5);
+    color: var(--color-fdr-5-text);
+}
+
+.completedFixture {
+    background-color: var(--color-gray-200);
+    color: var(--color-gray-600);
+}
+
+.blank {
+    background-color: var(--color-gray-50);
+    color: var(--color-gray-400);
+    border: 1px dashed var(--color-gray-300);
+}
+
+.unknown {
+    display: block;
+    text-align: center;
+    font-size: var(--font-xs);
+    color: var(--color-gray-400);
+}

@@ -11,7 +11,6 @@ import { readDivisions } from '../_shared/lib/sheets/divisions';
 import { readUserTeams } from '../_shared/lib/sheets/user-teams';
 import type { DivisionId } from '../_shared/types/league-types';
 import { CupSubmitPage } from './cup-submit.page';
-import { buildCupFixtures } from './lib/cup-fixtures';
 import { openPlayoffRounds } from './lib/knockout';
 import { getCupSubmitData } from './server/cup.server';
 import { readCupBracket, readCupConfig, readCupSubmissions } from './server/cup-sheets';
@@ -30,12 +29,13 @@ interface CupActionData {
 
 export async function loader({ request }: LoaderFunctionArgs) {
     const { fplApiCache } = await import('../_shared/lib/fpl/api-cache');
-    const [selectionGameweekData, events, allUserTeams, fplFixtures, teams] = await Promise.all([
+    const [selectionGameweekData, events, allUserTeams, fplFixtures, teams, fplPlayersByCode] = await Promise.all([
         fplApiCache.getSelectionGameweekData(),
         fplApiCache.getFplEvents(),
         readUserTeams(),
         fplApiCache.getFplFixtures(),
         fplApiCache.getFplTeams(),
+        fplApiCache.getPlayersByCode().catch(() => ({})),
     ]);
 
     // No gameweek is an explainable state, not a crash -- the same guard /cup and the
@@ -76,7 +76,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
                 : (submittable[0] ?? currentId)
             : requested;
         const gameweekData = events.find((event) => event.fplEvent.id === selectedGameweek) ?? selectionGameweek;
-        const fixtures = buildCupFixtures(fplFixtures, teams, selectedGameweek);
 
         const pageData = await getCupSubmitData({
             userTeams,
@@ -85,7 +84,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
             selectionGameweekData: selectionGameweek,
             cupConfig,
             submissions,
-            fixtures,
+            events,
+            fplFixtures,
+            teams,
+            fplPlayersByCode,
             extraRounds: playoffRounds,
         });
         return data<CupSubmitPageData>(pageData);
@@ -103,11 +105,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
             hasPendingTransfers: false,
             existingPlayers: [],
             usedPlayers: [],
+            usedPlayersByGameweek: {},
             submissionOpen: false,
             deadline: String(selectionGameweek.fplEvent.deadline_time),
             selectedGameweek: selectionGameweek.fplEvent.id,
             gameweekOptions: [],
-            fixtures: [],
+            stageGameweeks: [],
+            stageFixturesByTeamCode: {},
         });
     }
 }

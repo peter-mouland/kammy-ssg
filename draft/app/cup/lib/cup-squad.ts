@@ -11,6 +11,10 @@ export interface CupSquadPlayer {
     isSub: boolean;
     /** True when this player is only in the squad via an as-yet-unconfirmed (pending) transfer, trade or returning loan. */
     isPending: boolean;
+    /** FPL club code, used to look up stage fixtures. */
+    teamCode?: number;
+    /** Club short code (e.g. "ARS"), resolved from FPL teams for display. */
+    clubShortName?: string;
 }
 
 // Slots that hold a squad player. A player loaned OUT sits in `on_loan_0` and is

@@ -167,4 +167,88 @@ describe('/cup/submit loader — projected squad', () => {
         expect(pageData.squad.find((p) => p.code === 205)?.isPending).toBe(true);
         expect(pageData.squad.find((p) => p.code === 101)?.isPending).toBe(false);
     });
+
+    it('returns per-stage gameweeks, club fixtures, used-in-GW map, and player club metadata', async () => {
+        await dataCache.get(CACHE_KEYS.FPL.EVENTS, async () => [
+            makeEvent(1, '2020-01-01T00:00:00Z', '2020-01-02T00:00:00Z'),
+            makeEvent(2, '2020-01-02T00:00:00Z', '2020-01-03T00:00:00Z'),
+            makeEvent(3, '2020-01-03T00:00:00Z', '2099-01-01T00:00:00Z'),
+        ]);
+        await dataCache.get(CACHE_KEYS.FPL.TEAMS, async () => [
+            { id: 1, code: 101, name: 'Arsenal', short_name: 'ARS' },
+            { id: 2, code: 102, name: 'Chelsea', short_name: 'CHE' },
+        ]);
+        await dataCache.get(CACHE_KEYS.FPL.FIXTURES, async () => [
+            {
+                event: 1,
+                team_h: 1,
+                team_a: 2,
+                team_h_difficulty: 3,
+                team_a_difficulty: 4,
+                kickoff_time: '2020-01-01T15:00:00Z',
+                started: true,
+                finished: true,
+                team_h_score: 1,
+                team_a_score: 0,
+            },
+            {
+                event: 3,
+                team_h: 2,
+                team_a: 1,
+                team_h_difficulty: 4,
+                team_a_difficulty: 3,
+                kickoff_time: '2099-01-01T15:00:00Z',
+                started: false,
+                finished: false,
+                team_h_score: 0,
+                team_a_score: 0,
+            },
+        ]);
+        await dataCache.get(CACHE_KEYS.FPL.PLAYERS, async () => [
+            makePlayer(101, 'Keeper', 'gk'),
+            makePlayer(102, 'Back', 'cb'),
+        ]);
+
+        const slot = (playerCode: number, playerName: string, playerPosition: string) => ({
+            player: { playerCode, playerName, playerPosition, isSub: false },
+        });
+        await createDivisionTeamsDocument({
+            divisionId: 'premierLeague',
+            gameweek: 2,
+            lastUpdated: '2026-01-01T00:00:00.000Z',
+            teams: {
+                ann: {
+                    roster: {
+                        gk_0: slot(101, 'Keeper', 'gk'),
+                        cb_0: slot(102, 'Back', 'cb'),
+                    },
+                },
+            } as unknown as RosterByManagerId,
+            metadata: {
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+                pointsLastUpdated: null,
+                pointsLastGameweek: null,
+            },
+        } as DivisionTeamsDocument);
+
+        store.append('Cup', [
+            ['CONFIRMED', '2020-01-01T10:00:00Z', 'ann', 'premierLeague', '1', 'league', '1', '101', 'FALSE', ''],
+        ]);
+
+        const pageData = await load('?userId=ann&gameweek=3');
+
+        expect(pageData.stageGameweeks).toEqual([
+            { gameweek: 1, label: 'GW1', isCurrent: false, isCompleted: true },
+            { gameweek: 2, label: 'GW2', isCurrent: false, isCompleted: true },
+            { gameweek: 3, label: 'GW3', isCurrent: true, isCompleted: false },
+        ]);
+        expect(pageData.usedPlayersByGameweek).toEqual({ 101: 1 });
+        expect(pageData.squad[0]).toMatchObject({ code: 101, teamCode: 101, clubShortName: 'ARS' });
+        expect(pageData.stageFixturesByTeamCode[101]).toEqual([
+            { gameweek: 1, fixtures: [{ opponent: 'CHE', isHome: true, difficulty: 3 }] },
+            { gameweek: 2, fixtures: [] },
+            { gameweek: 3, fixtures: [{ opponent: 'CHE', isHome: false, difficulty: 3 }] },
+        ]);
+    });
 });

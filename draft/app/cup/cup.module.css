@@ -96,6 +96,7 @@
     padding: 0;
     display: flex;
     flex-wrap: wrap;
+    align-self: start;
     gap: var(--spacing-1);
 }
 

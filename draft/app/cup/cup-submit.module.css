@@ -1,7 +1,7 @@
 /* Location: app/cup/cup-submit.module.css */
 
 .page {
-    max-width: 720px;
+    max-width: 760px;
     margin: 0 auto;
     padding: var(--spacing-4);
 }
@@ -34,6 +34,7 @@
 
 .deadline {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--spacing-2);
     margin: var(--spacing-3) 0;
@@ -60,7 +61,8 @@
 }
 
 .notice {
-    padding: var(--spacing-4);
+    margin: 0 0 var(--spacing-3) 0;
+    padding: var(--spacing-3) var(--spacing-4);
     border-radius: var(--radius-md);
     background-color: var(--color-gray-100);
     color: var(--color-gray-700);
@@ -68,6 +70,7 @@
 }
 
 .error {
+    margin: 0 0 var(--spacing-3) 0;
     padding: var(--spacing-3);
     border-radius: var(--radius-md);
     background-color: var(--color-error-light);
@@ -76,6 +79,7 @@
 }
 
 .success {
+    margin: 0 0 var(--spacing-3) 0;
     padding: var(--spacing-3);
     border-radius: var(--radius-md);
     background-color: var(--color-success-light);
@@ -83,60 +87,202 @@
     font-size: var(--font-sm);
 }
 
+.tray {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-3);
+    margin-bottom: var(--spacing-4);
+    padding: var(--spacing-3) var(--spacing-4);
+    border: 1px solid var(--color-gray-200);
+    border-radius: var(--radius-md);
+    background-color: var(--color-gray-50);
+}
+
+.trayHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+}
+
 .counter {
+    margin: 0;
     font-size: var(--font-sm);
-    font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-gray-900);
+}
+
+.hint {
+    margin: var(--spacing-1) 0 0 0;
+    font-size: var(--font-xs);
     color: var(--color-gray-600);
 }
 
-.squad {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: var(--spacing-2);
-    margin-bottom: var(--spacing-4);
-}
-
-.player {
+.selectedSlots {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--spacing-1);
-    padding: var(--spacing-2) var(--spacing-3);
-    border: 1px solid var(--color-gray-200);
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+}
+
+.emptySlot {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--spacing-1) var(--spacing-2);
+    border: 1px dashed var(--color-gray-300);
     border-radius: var(--radius-md);
-    background-color: var(--color-white);
-    cursor: pointer;
-    transition:
-        border-color var(--transition-fast),
-        background-color var(--transition-fast);
+    color: var(--color-gray-400);
+    font-size: var(--font-xs);
 }
 
-.player:hover {
-    border-color: var(--color-primary);
-}
-
-.player:disabled {
-    cursor: not-allowed;
-    opacity: 0.6;
-}
-
-.player.selected {
-    border-color: var(--color-primary);
+.selectedChip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-1);
+    padding: var(--spacing-1) var(--spacing-2);
+    border: 1px solid var(--color-primary);
+    border-radius: var(--radius-md);
     background-color: var(--color-primary-light);
+    font-size: var(--font-xs);
 }
 
-.player.used {
-    background-color: var(--color-gray-100);
+.chipRank {
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-primary-hover);
 }
 
-.playerName {
+.chipName {
     font-weight: var(--font-weight-medium);
     color: var(--color-gray-900);
 }
 
+.chipRemove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 var(--spacing-1);
+    border: none;
+    border-radius: var(--radius-sm);
+    background-color: transparent;
+    color: var(--color-gray-600);
+    font-size: var(--font-sm);
+    line-height: 1;
+    cursor: pointer;
+    transition:
+        background-color var(--transition-fast),
+        color var(--transition-fast);
+}
+
+.chipRemove:hover {
+    background-color: var(--color-white);
+    color: var(--color-gray-900);
+}
+
+.squadTable {
+    border: 1px solid var(--color-gray-200);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    margin-bottom: var(--spacing-4);
+    background-color: var(--color-white);
+}
+
+.squadHeader {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--spacing-2);
+    padding: var(--spacing-2) var(--spacing-3);
+    border-bottom: 1px solid var(--color-gray-200);
+    background-color: var(--color-gray-50);
+}
+
+.squadHeaderTitle {
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-gray-600);
+    text-transform: uppercase;
+}
+
+.squadRows {
+    display: flex;
+    flex-direction: column;
+}
+
+.playerRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--spacing-2);
+    width: 100%;
+    padding: var(--spacing-2) var(--spacing-3);
+    border: none;
+    border-bottom: 1px solid var(--color-gray-100);
+    background-color: var(--color-white);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--transition-fast);
+}
+
+.playerRow:last-child {
+    border-bottom: none;
+}
+
+.playerRow:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.playerRow:hover:not(:disabled) {
+    background-color: var(--color-gray-50);
+}
+
+.playerRow.selected {
+    background-color: var(--color-primary-light);
+}
+
+.playerRow.used {
+    background-color: var(--color-gray-100);
+}
+
+.playerInfo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-1);
+    min-width: 0;
+}
+
+.playerTitleLine {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    min-width: 0;
+}
+
+.playerMeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-2);
+}
+
+.playerName {
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-gray-900);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .playerPosition {
     font-size: var(--font-xs);
+    font-weight: var(--font-weight-semibold);
     text-transform: uppercase;
+    color: var(--color-gray-600);
+}
+
+.playerClub {
+    font-size: var(--font-xs);
     color: var(--color-gray-500);
 }
 
@@ -147,22 +293,30 @@
 }
 
 .rankBadge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 var(--spacing-1);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-primary);
+    color: var(--color-white);
     font-size: var(--font-xs);
     font-weight: var(--font-weight-semibold);
-    color: var(--color-primary);
 }
 
 .usedBadge {
     font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
     color: var(--color-gray-500);
 }
 
 .submit {
-    padding: var(--spacing-3) var(--spacing-6);
+    padding: var(--spacing-2) var(--spacing-5);
     border: none;
     border-radius: var(--radius-md);
     background-color: var(--color-primary);
     color: var(--color-white);
+    font-size: var(--font-sm);
     font-weight: var(--font-weight-semibold);
     cursor: pointer;
     transition: background-color var(--transition-fast);

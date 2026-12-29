@@ -219,4 +219,17 @@ describe('findUsedPlayers', () => {
             ),
         ).toEqual([]);
     });
+
+    it('maps each used player to the exact gameweek they were played in', async () => {
+        const { findUsedPlayersByGameweek } = await import('./cup-submission');
+        const submissions = [row('ann', 21, [10, 11]), row('ann', 22, [12])];
+        expect(
+            findUsedPlayersByGameweek(
+                submissions,
+                'ann',
+                { ...CONFIG, league: [21, 22, 23] },
+                round({ stage: 'league', leg: 1, gameweek: 23, twoLegged: false }),
+            ),
+        ).toEqual({ 10: 21, 11: 21, 12: 22 });
+    });
 });

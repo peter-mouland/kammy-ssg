@@ -2,11 +2,12 @@
 
 // Aliased: both builders below assign to a local `now`.
 import { now as clockNow } from '../../_shared/lib/clock';
-import type { GameWeekData } from '../../_shared/lib/fpl/fpl-types';
+import type { FplFixtureData, FplTeam, GameWeekData } from '../../_shared/lib/fpl/fpl-types';
 import type { ManagerId, UserTeamsSheetData } from '../../_shared/types/league-types';
-import { buildGameweekOptions, getRoundForGameweek } from '../lib/cup-config';
+import type { EnhancedPlayerData } from '../../_shared/types/player-types';
+import { buildGameweekOptions, getRoundForGameweek, getStageGameweeks } from '../lib/cup-config';
 import { isDeadlinePassed, isSubmissionOpen } from '../lib/cup-deadlines';
-import type { CupFixture } from '../lib/cup-fixtures';
+import { buildCupStageGameweeks, buildStageFixturesByTeamCode } from '../lib/cup-fixtures';
 import { buildLeagueTables } from '../lib/cup-leagues';
 import {
     buildGameweekPointsMap,
@@ -16,7 +17,7 @@ import {
     scoreSubmission,
 } from '../lib/cup-scoring';
 import { computeLeagueStandings, getQualifiers, type ScoredSubmission } from '../lib/cup-standings';
-import { findCountingSubmission, findUsedPlayers, latestCountingSubmissions } from '../lib/cup-submission';
+import { findCountingSubmission, findUsedPlayersByGameweek, latestCountingSubmissions } from '../lib/cup-submission';
 import { getTeamVisibility } from '../lib/cup-visibility';
 import type { CupOverviewRow, CupPageData, CupQualifier, CupSubmitPageData } from '../types/cup-page-types';
 import type { CupConfig, CupRound, ProcessedCupSheetData } from '../types/cup-types';
@@ -201,12 +202,30 @@ export async function getCupSubmitData(input: {
     selectionGameweekData?: GameWeekData | null;
     cupConfig: CupConfig;
     submissions: ProcessedCupSheetData[];
-    fixtures: CupFixture[];
+    /** Full season events, used to mark completed legs in the stage fixture header. */
+    events?: GameWeekData[];
+    /** Season fixtures, used to populate per-player stage fixture strips. */
+    fplFixtures?: FplFixtureData[];
+    /** Premier League clubs, used for opponent/club short names and team codes. */
+    teams?: FplTeam[];
+    /** FPL players keyed by player code, used to resolve each squad player's club. */
+    fplPlayersByCode?: Record<number, Pick<EnhancedPlayerData, 'team_code'>>;
     /** Rounds outside the config, e.g. a manager's open play-off ties. */
     extraRounds?: CupRound[];
     now?: Date;
 }): Promise<CupSubmitPageData> {
-    const { userTeams, selectedUser, gameweekData, selectionGameweekData, cupConfig, submissions, fixtures } = input;
+    const {
+        userTeams,
+        selectedUser,
+        gameweekData,
+        selectionGameweekData,
+        cupConfig,
+        submissions,
+        events = [],
+        fplFixtures = [],
+        teams = [],
+        fplPlayersByCode = {},
+    } = input;
     const extraRounds = input.extraRounds ?? [];
     const now = input.now ?? clockNow();
     const gameweek = gameweekData.fplEvent.id;
@@ -216,6 +235,10 @@ export async function getCupSubmitData(input: {
     const deadline = typeof rawDeadline === 'string' ? rawDeadline : rawDeadline.toISOString();
 
     const gameweekOptions = buildGameweekOptions(cupConfig, extraRounds);
+    const stageGameweekNumbers = round ? getStageGameweeks(cupConfig, round) : [];
+    const stageGameweeks = round ? buildCupStageGameweeks(round, stageGameweekNumbers, events, now) : [];
+    const stageFixturesByTeamCode =
+        stageGameweekNumbers.length > 0 ? buildStageFixturesByTeamCode(fplFixtures, teams, stageGameweekNumbers) : {};
 
     const empty: CupSubmitPageData = {
         hasConfig: !!round,
@@ -229,11 +252,13 @@ export async function getCupSubmitData(input: {
         hasPendingTransfers: false,
         existingPlayers: [],
         usedPlayers: [],
+        usedPlayersByGameweek: {},
         submissionOpen,
         deadline,
         selectedGameweek: gameweek,
         gameweekOptions,
-        fixtures,
+        stageGameweeks,
+        stageFixturesByTeamCode,
     };
 
     if (!selectedUser || !round) return empty;
@@ -247,19 +272,31 @@ export async function getCupSubmitData(input: {
         selectionGameweekData,
     });
 
+    const teamShortNameByCode = new Map(teams.map((team) => [team.code, team.short_name]));
+    const squad = (projected?.squad ?? []).map((player) => {
+        const teamCode = fplPlayersByCode[player.code]?.team_code;
+        return {
+            ...player,
+            teamCode,
+            clubShortName: teamCode !== undefined ? teamShortNameByCode.get(teamCode) : undefined,
+        };
+    });
+
     const existing = findCountingSubmission(submissions, selectedUser.userId, gameweek);
 
     // The reuse ban covers both directions of a two-legged round and every
     // other league gameweek (rule 4.10), so used players stay disabled in the
     // picker and rejected on submit.
-    const usedPlayers = findUsedPlayers(submissions, selectedUser.userId, cupConfig, round);
+    const usedPlayersByGameweek = findUsedPlayersByGameweek(submissions, selectedUser.userId, cupConfig, round);
+    const usedPlayers = Object.keys(usedPlayersByGameweek).map(Number);
 
     return {
         ...empty,
-        squad: projected?.squad ?? [],
+        squad,
         squadGameweek: projected?.squadGameweek ?? null,
         hasPendingTransfers: projected?.hasPendingTransfers ?? false,
         existingPlayers: existing?.players ?? [],
         usedPlayers,
+        usedPlayersByGameweek,
     };
 }

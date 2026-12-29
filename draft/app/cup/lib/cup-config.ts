@@ -113,6 +113,25 @@ export function getOtherLegGameweek(config: CupConfig, round: CupRound): number 
 }
 
 /**
+ * All gameweeks belonging to `round`'s stage, in chronological order:
+ * all League gameweeks (e.g. `[21, 22, 23]` or non-contiguous `[12, 14, 15]`),
+ * both legs of a two-legged knockout (`r16`/`qf`/`sf`), or the single gameweek
+ * of the Final / a play-off.
+ */
+export function getStageGameweeks(config: CupConfig, round: CupRound): number[] {
+    if (round.stage === 'league') {
+        return [...config.league].filter((gw) => !Number.isNaN(gw)).sort((a, b) => a - b);
+    }
+    if (round.stage === 'r16' || round.stage === 'qf' || round.stage === 'sf') {
+        return [...config[round.stage]].filter((gw) => !Number.isNaN(gw)).sort((a, b) => a - b);
+    }
+    if (round.stage === 'final') {
+        return Number.isNaN(config.final) ? [] : [config.final];
+    }
+    return [round.gameweek];
+}
+
+/**
  * Config is stored in the sheet as simple key/value rows so an admin can edit
  * it by hand if needed. These pure helpers convert between that flat form and
  * the typed CupConfig, and are unit-tested independently of the sheet client.
