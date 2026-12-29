@@ -62,10 +62,6 @@
     border-radius: var(--radius-sm);
 }
 
-.currentCell {
-    background-color: var(--color-primary-light);
-}
-
 .completedCell {
     opacity: 0.65;
 }
@@ -110,6 +106,7 @@
 .completedFixture {
     background-color: var(--color-gray-200);
     color: var(--color-gray-700);
+    text-decoration: line-through;
 }
 
 .blank {
