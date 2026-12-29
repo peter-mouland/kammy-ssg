@@ -55,7 +55,7 @@ function makeData(gameweek: number, userId = 'ann', overrides: Partial<CupSubmit
         ],
         squadGameweek: null,
         hasPendingTransfers: false,
-        existingPlayers: gameweek === 1 && userId === 'ann' ? [101] : [],
+        hasExistingSubmission: gameweek === 1 && userId === 'ann',
         usedPlayersByGameweek: gameweek === 2 && userId === 'ann' ? { 101: 1 } : {},
         submissionOpen: true,
         deadline: '2099-01-01T11:00:00Z',
@@ -88,62 +88,7 @@ function makeData(gameweek: number, userId = 'ann', overrides: Partial<CupSubmit
 }
 
 describe('CupSubmitPage', () => {
-    it('resets selected players when switching to another round', async () => {
-        const Stub = createRoutesStub([
-            {
-                path: '/cup/submit',
-                loader: ({ request }) => {
-                    const url = new URL(request.url);
-                    const gw = Number.parseInt(url.searchParams.get('gameweek') ?? '1', 10);
-                    return makeData(gw);
-                },
-                Component: CupSubmitPage,
-            },
-        ]);
-
-        render(<Stub initialEntries={['/cup/submit?gameweek=1']} />);
-
-        await waitFor(() => {
-            expect(screen.getByText('Selected 1 / 4')).toBeDefined();
-        });
-
-        fireEvent.change(screen.getByLabelText('Round'), { target: { value: '2' } });
-
-        await waitFor(() => {
-            expect(screen.getByText('Selected 0 / 4')).toBeDefined();
-        });
-    });
-
-    it('clears unsaved selections when switching between two rounds that both have no existing submission', async () => {
-        const Stub = createRoutesStub([
-            {
-                path: '/cup/submit',
-                loader: ({ request }) => {
-                    const url = new URL(request.url);
-                    const gw = Number.parseInt(url.searchParams.get('gameweek') ?? '2', 10);
-                    return makeData(gw, 'ann', { existingPlayers: [], usedPlayersByGameweek: {} });
-                },
-                Component: CupSubmitPage,
-            },
-        ]);
-
-        render(<Stub initialEntries={['/cup/submit?gameweek=2']} />);
-
-        await waitFor(() => {
-            expect(screen.getByText('Selected 0 / 4')).toBeDefined();
-        });
-
-        fireEvent.click(screen.getByRole('button', { name: /Saka/ }));
-        expect(screen.getByText('Selected 1 / 4')).toBeDefined();
-
-        fireEvent.change(screen.getByLabelText('Round'), { target: { value: '3' } });
-
-        await waitFor(() => {
-            expect(screen.getByText('Selected 0 / 4')).toBeDefined();
-        });
-    });
-
-    it('resets selected players when switching manager', async () => {
+    it('starts with an empty selection even when a submission is already logged, and clears unsaved picks on round/manager switch', async () => {
         const Stub = createRoutesStub([
             {
                 path: '/cup/submit',
@@ -160,14 +105,97 @@ describe('CupSubmitPage', () => {
         render(<Stub initialEntries={['/cup/submit?gameweek=1&userId=ann']} />);
 
         await waitFor(() => {
-            expect(screen.getByText('Selected 1 / 4')).toBeDefined();
+            expect(screen.getByText('Selected 0 / 4')).toBeDefined();
         });
+        expect(screen.getByText(/team is already logged for this round/i)).toBeDefined();
+
+        // Pick a player, then switch round -> clears unsaved selection.
+        fireEvent.click(screen.getByRole('button', { name: /Salah/ }));
+        expect(screen.getByText('Selected 1 / 4')).toBeDefined();
+
+        fireEvent.change(screen.getByLabelText('Round'), { target: { value: '2' } });
+        await waitFor(() => {
+            expect(screen.getByText('Selected 0 / 4')).toBeDefined();
+        });
+
+        // Pick a player on GW2, then switch manager -> clears unsaved selection and hides other manager's picks.
+        fireEvent.click(screen.getByRole('button', { name: /Saka/ }));
+        expect(screen.getByText('Selected 1 / 4')).toBeDefined();
 
         const selects = screen.getAllByRole('combobox');
         const managerSelect = selects.find((el) => (el as HTMLSelectElement).value === 'ann');
         expect(managerSelect).toBeDefined();
         fireEvent.change(managerSelect as HTMLSelectElement, { target: { value: 'bob' } });
 
+        await waitFor(() => {
+            expect(screen.getByText('Selected 0 / 4')).toBeDefined();
+        });
+    });
+
+    it('clears selected players after each successful submit and preserves them on a validation error', async () => {
+        let submitCount = 0;
+        const squad4 = [
+            { code: 101, name: 'Salah', position: 'wa' as const, isSub: false, isPending: false },
+            { code: 102, name: 'Saka', position: 'wa' as const, isSub: false, isPending: false },
+            { code: 103, name: 'Raya', position: 'gk' as const, isSub: false, isPending: false },
+            { code: 104, name: 'Gabriel', position: 'cb' as const, isSub: false, isPending: false },
+        ];
+
+        const Stub = createRoutesStub([
+            {
+                path: '/cup/submit',
+                loader: () =>
+                    makeData(1, 'ann', {
+                        squad: squad4,
+                        hasExistingSubmission: submitCount > 0,
+                        usedPlayersByGameweek: {},
+                    }),
+                action: () => {
+                    submitCount += 1;
+                    if (submitCount === 2) {
+                        return { success: false, error: 'Simulated server error.' };
+                    }
+                    return {
+                        success: true,
+                        message: 'Cup team submitted. Picks stay hidden until the deadline.',
+                        submissionId: `sub-${submitCount}`,
+                    };
+                },
+                Component: CupSubmitPage,
+            },
+        ]);
+
+        render(<Stub initialEntries={['/cup/submit?gameweek=1']} />);
+        await waitFor(() => {
+            expect(screen.getByText('Selected 0 / 4')).toBeDefined();
+        });
+
+        // 1st submit succeeds -> picker resets cleanly to 0 / 4 so previous picks are not shown.
+        for (const name of ['Salah', 'Saka', 'Raya', 'Gabriel']) {
+            fireEvent.click(screen.getByRole('button', { name: new RegExp(name) }));
+        }
+        expect(screen.getByText('Selected 4 / 4')).toBeDefined();
+        fireEvent.click(screen.getByRole('button', { name: 'Submit team' }));
+
+        await waitFor(() => {
+            expect(screen.getByText(/picks stay hidden until the deadline/i)).toBeDefined();
+            expect(screen.getByText('Selected 0 / 4')).toBeDefined();
+        });
+
+        // 2nd submit fails validation -> current selection stays intact so the manager can fix it.
+        for (const name of ['Gabriel', 'Raya', 'Saka', 'Salah']) {
+            fireEvent.click(screen.getByRole('button', { name: new RegExp(name) }));
+        }
+        expect(screen.getByText('Selected 4 / 4')).toBeDefined();
+        fireEvent.click(screen.getByRole('button', { name: 'Submit team' }));
+
+        await waitFor(() => {
+            expect(screen.getByText('Simulated server error.')).toBeDefined();
+        });
+        expect(screen.getByText('Selected 4 / 4')).toBeDefined();
+
+        // 3rd submit succeeds -> resets cleanly to 0 / 4 again.
+        fireEvent.click(screen.getByRole('button', { name: 'Submit team' }));
         await waitFor(() => {
             expect(screen.getByText('Selected 0 / 4')).toBeDefined();
         });
@@ -181,7 +209,7 @@ describe('CupSubmitPage', () => {
                     makeData(2, 'ann', {
                         squadGameweek: 1,
                         hasPendingTransfers: true,
-                        existingPlayers: [],
+                        hasExistingSubmission: false,
                         usedPlayersByGameweek: {},
                         squad: [
                             { code: 101, name: 'Salah', position: 'wa', isSub: false, isPending: false },
@@ -217,47 +245,13 @@ describe('CupSubmitPage', () => {
         expect(screen.getByText('pending · replaces Watkins')).toBeDefined();
     });
 
-    it('drops previously submitted picks removed by a pending transfer when unavailable so the manager can pick a replacement', async () => {
-        const Stub = createRoutesStub([
-            {
-                path: '/cup/submit',
-                loader: () =>
-                    makeData(2, 'ann', {
-                        squadGameweek: 1,
-                        hasPendingTransfers: true,
-                        existingPlayers: [101, 102, 103, 104], // 104 is no longer in squad or catalog
-                        usedPlayersByGameweek: {},
-                        squad: [
-                            { code: 101, name: 'Salah', position: 'wa', isSub: false, isPending: false },
-                            { code: 102, name: 'Saka', position: 'wa', isSub: false, isPending: false },
-                            { code: 103, name: 'Raya', position: 'gk', isSub: false, isPending: false },
-                            { code: 205, name: 'Palmer', position: 'wa', isSub: false, isPending: true },
-                        ],
-                    }),
-                Component: CupSubmitPage,
-            },
-        ]);
-
-        render(<Stub initialEntries={['/cup/submit?gameweek=2']} />);
-
-        await waitFor(() => {
-            expect(screen.getByText('Selected 3 / 4')).toBeDefined();
-        });
-        expect(screen.getByText(/1 previously submitted player is no longer available/i)).toBeDefined();
-        expect((screen.getByRole('button', { name: 'Submit team' }) as HTMLButtonElement).disabled).toBe(true);
-
-        fireEvent.click(screen.getByRole('button', { name: /Palmer/ }));
-        expect(screen.getByText('Selected 4 / 4')).toBeDefined();
-        expect((screen.getByRole('button', { name: 'Submit team' }) as HTMLButtonElement).disabled).toBe(false);
-    });
-
     it('renders stage fixture headers with Done on completed legs, per-player fixtures, blank/DGW, disabled Used GW row, and tray removal', async () => {
         const Stub = createRoutesStub([
             {
                 path: '/cup/submit',
                 loader: () =>
                     makeData(2, 'ann', {
-                        existingPlayers: [102],
+                        hasExistingSubmission: false,
                         stageFixturesByTeamCode: {
                             14: [
                                 { gameweek: 1, fixtures: [{ opponent: 'CHE', isHome: true, difficulty: 3 }] },
@@ -298,26 +292,27 @@ describe('CupSubmitPage', () => {
         // Used in earlier gameweek lock badge AND row is disabled
         expect(screen.getByText('Used GW1')).toBeDefined();
         expect((screen.getByRole('button', { name: /Salah/ }) as HTMLButtonElement).disabled).toBe(true);
-        // Removing from the selected team tray updates counter
+        // Picking and removing from the selected team tray updates counter
+        fireEvent.click(screen.getByRole('button', { name: /Saka/ }));
         expect(screen.getByText('Selected 1 / 4')).toBeDefined();
         fireEvent.click(screen.getByRole('button', { name: 'Remove Saka' }));
         expect(screen.getByText('Selected 0 / 4')).toBeDefined();
     });
 
-    it('hides tray removal buttons and disables rows on a closed round, and hides the tray when squad and catalog are empty', async () => {
+    it('disables rows on a closed round with a link to view revealed teams, and hides the tray when squad and catalog are empty', async () => {
         const ClosedStub = createRoutesStub([
             {
                 path: '/cup/submit',
-                loader: () => makeData(1, 'ann', { submissionOpen: false, existingPlayers: [101] }),
+                loader: () => makeData(1, 'ann', { submissionOpen: false, hasExistingSubmission: true }),
                 Component: CupSubmitPage,
             },
         ]);
 
         const { unmount } = render(<ClosedStub initialEntries={['/cup/submit?gameweek=1']} />);
         await waitFor(() => {
-            expect(screen.getByText('Selected 1 / 4')).toBeDefined();
+            expect(screen.getByText('Selected 0 / 4')).toBeDefined();
         });
-        expect(screen.queryByRole('button', { name: 'Remove Salah' })).toBeNull();
+        expect(screen.getByText(/deadline for this round has passed/i)).toBeDefined();
         expect((screen.getByRole('button', { name: /Saka/ }) as HTMLButtonElement).disabled).toBe(true);
         unmount();
 
@@ -325,7 +320,12 @@ describe('CupSubmitPage', () => {
             {
                 path: '/cup/submit',
                 loader: () =>
-                    makeData(1, 'ann', { squad: [], allPlayers: [], existingPlayers: [], usedPlayersByGameweek: {} }),
+                    makeData(1, 'ann', {
+                        squad: [],
+                        allPlayers: [],
+                        hasExistingSubmission: false,
+                        usedPlayersByGameweek: {},
+                    }),
                 Component: CupSubmitPage,
             },
         ]);
@@ -349,7 +349,7 @@ describe('CupSubmitPage', () => {
                 path: '/cup/submit',
                 loader: () =>
                     makeData(2, 'ann', {
-                        existingPlayers: [],
+                        hasExistingSubmission: false,
                         usedPlayersByGameweek: { 101: 1 },
                         allPlayers: catalog,
                     }),
@@ -391,7 +391,7 @@ describe('CupSubmitPage', () => {
                 loader: () =>
                     makeData(2, 'ann', {
                         squad: [],
-                        existingPlayers: [],
+                        hasExistingSubmission: false,
                         usedPlayersByGameweek: {},
                         allPlayers: catalog,
                     }),
@@ -405,7 +405,7 @@ describe('CupSubmitPage', () => {
         expect(screen.getByRole('button', { name: /Palmer/ })).toBeDefined();
     });
 
-    it('supports accent-insensitive search, preserves out-of-squad existingPlayers on reload, and expands >50 catalog players', async () => {
+    it('supports accent-insensitive search and expands >50 catalog players', async () => {
         const manyPlayers = [
             { code: 500, name: 'Ødegaard', position: 'mid' as const, teamCode: 3, clubShortName: 'ARS' },
             ...Array.from({ length: 54 }, (_, i) => ({
@@ -422,8 +422,7 @@ describe('CupSubmitPage', () => {
                 path: '/cup/submit',
                 loader: () =>
                     makeData(2, 'ann', {
-                        // 500 (Ødegaard) is not in ann's squad, only in allPlayers — must remain selected on reload.
-                        existingPlayers: [102, 500],
+                        hasExistingSubmission: false,
                         usedPlayersByGameweek: {},
                         allPlayers: manyPlayers,
                     }),
@@ -434,9 +433,8 @@ describe('CupSubmitPage', () => {
         render(<Stub initialEntries={['/cup/submit?gameweek=2']} />);
 
         await waitFor(() => {
-            expect(screen.getByText('Selected 2 / 4')).toBeDefined();
+            expect(screen.getByRole('tab', { name: 'All Players (55)' })).toBeDefined();
         });
-        expect(screen.getByText(/1 selected player is not in your loaded squad/i)).toBeDefined();
 
         fireEvent.click(screen.getByRole('tab', { name: 'All Players (55)' }));
         expect(screen.getByText('Showing 50 of 55 players')).toBeDefined();
@@ -445,7 +443,7 @@ describe('CupSubmitPage', () => {
 
         // Accent-insensitive search ("odegaard" finds "Ødegaard")
         fireEvent.change(screen.getByLabelText('Search players'), { target: { value: 'odegaard' } });
-        expect(screen.getByRole('button', { name: /#2 Ødegaard/ })).toBeDefined();
+        expect(screen.getByRole('button', { name: /Ødegaard/ })).toBeDefined();
         expect(screen.queryByRole('button', { name: /Player 01/ })).toBeNull();
     });
 });

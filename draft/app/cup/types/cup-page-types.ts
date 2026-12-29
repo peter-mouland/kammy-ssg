@@ -79,6 +79,14 @@ export interface CupAdminPageData {
     divisionsError?: boolean;
 }
 
+export interface CupSubmitActionData {
+    success?: boolean;
+    error?: string;
+    message?: string;
+    /** Unique token per successful submit, used by the UI to clear the picker without revealing previous picks. */
+    submissionId?: string;
+}
+
 export interface CupSubmitPageData {
     hasConfig: boolean;
     round: CupRound | null;
@@ -91,8 +99,9 @@ export interface CupSubmitPageData {
     squadGameweek: number | null;
     /** True when open-gameweek pending transfers/swaps/trades/loans modified the displayed squad. */
     hasPendingTransfers: boolean;
-    existingPlayers: number[];
-    /** Map of playerCode -> gameweek where that player was already used in this stage. */
+    /** True when a counting submission is already logged for this manager+round (picks themselves stay hidden). */
+    hasExistingSubmission: boolean;
+    /** Map of playerCode -> gameweek for players already used in completed (revealed) rounds of this stage. */
     usedPlayersByGameweek: Record<number, number>;
     submissionOpen: boolean;
     deadline: string | null;

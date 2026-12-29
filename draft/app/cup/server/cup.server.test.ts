@@ -201,14 +201,14 @@ describe('getCupSubmitData squad picker', () => {
         expect(pageData.squadGameweek).toBe(21);
     });
 
-    it('ignores a trailing REJECTED row when loading existingPlayers and falls back to earlier valid picks (#203)', async () => {
+    it('tracks hasExistingSubmission while ignoring trailing REJECTED rows and never exposes submitted player codes (#203)', async () => {
         const gameweekData = {
             fplEvent: { id: 21, deadline_time: '2099-01-01T11:00:00Z', finished: false },
             start: new Date('2020-01-01T00:00:00Z'),
             end: new Date('2099-01-01T11:00:00Z'),
         } as unknown as GameWeekData;
 
-        const pageData = await getCupSubmitData({
+        const withValid = await getCupSubmitData({
             userTeams: USER_TEAMS,
             selectedUser: USER_TEAMS[0],
             gameweekData,
@@ -220,7 +220,55 @@ describe('getCupSubmitData squad picker', () => {
             now: new Date('2026-06-01T00:00:00Z'),
         });
 
-        expect(pageData.existingPlayers).toEqual([1, 2]);
+        expect(withValid.hasExistingSubmission).toBe(true);
+        expect('existingPlayers' in withValid).toBe(false);
+
+        const rejectedOnly = await getCupSubmitData({
+            userTeams: USER_TEAMS,
+            selectedUser: USER_TEAMS[0],
+            gameweekData,
+            cupConfig: { ...CONFIG, league: [21] },
+            submissions: [submission('ann', [3, 4], { gameweek: 21, status: 'REJECTED' })],
+            now: new Date('2026-06-01T00:00:00Z'),
+        });
+
+        expect(rejectedOnly.hasExistingSubmission).toBe(false);
+    });
+
+    it('only exposes usedPlayersByGameweek for stage rounds whose deadline has already passed', async () => {
+        const gw21Closed = {
+            fplEvent: { id: 21, deadline_time: '2026-01-01T11:00:00Z', finished: true },
+            start: new Date('2025-12-25T00:00:00Z'),
+            end: new Date('2026-01-01T11:00:00Z'),
+        } as unknown as GameWeekData;
+        const gw22Open = {
+            fplEvent: { id: 22, deadline_time: '2026-02-01T11:00:00Z', finished: false },
+            start: new Date('2026-01-01T11:00:00Z'),
+            end: new Date('2026-02-01T11:00:00Z'),
+        } as unknown as GameWeekData;
+        const gw23Open = {
+            fplEvent: { id: 23, deadline_time: '2026-03-01T11:00:00Z', finished: false },
+            start: new Date('2026-02-01T11:00:00Z'),
+            end: new Date('2026-03-01T11:00:00Z'),
+        } as unknown as GameWeekData;
+
+        // Now is between GW21 deadline (passed) and GW22 deadline (still open).
+        // Ann has submitted for both GW21 and GW22; viewing GW23 must reveal Used GW21
+        // (public after deadline) but NEVER leak GW22's picks (still open).
+        const pageData = await getCupSubmitData({
+            userTeams: USER_TEAMS,
+            selectedUser: USER_TEAMS[0],
+            gameweekData: gw23Open,
+            events: [gw21Closed, gw22Open, gw23Open],
+            cupConfig: { ...CONFIG, league: [21, 22, 23] },
+            submissions: [
+                submission('ann', [1, 2], { gameweek: 21, status: 'CONFIRMED' }),
+                submission('ann', [3, 4], { gameweek: 22, status: 'PENDING' }),
+            ],
+            now: new Date('2026-01-15T00:00:00Z'),
+        });
+
+        expect(pageData.usedPlayersByGameweek).toEqual({ 1: 21, 2: 21 });
     });
 });
 

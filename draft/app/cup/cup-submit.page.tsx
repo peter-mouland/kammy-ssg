@@ -11,13 +11,7 @@ import { CupStageFixtureHeader, CupStageFixtureStrip } from './components/cup-st
 import styles from './cup-submit.module.css';
 import { CUP_STAGES } from './lib/cup-rules';
 import type { CupCatalogPlayer, CupSquadPlayer } from './lib/cup-squad';
-import type { CupSubmitPageData } from './types/cup-page-types';
-
-interface CupActionData {
-    success?: boolean;
-    error?: string;
-    message?: string;
-}
+import type { CupSubmitActionData, CupSubmitPageData } from './types/cup-page-types';
 
 const POSITION_OPTIONS: { value: '' | CustomPosition; label: string }[] = [
     { value: '', label: 'All positions' },
@@ -79,20 +73,18 @@ function toCatalogRow(player: CupCatalogPlayer, squadByCode: Map<number, CupSqua
 function CupSubmitPicker({
     data,
     isSubmitting,
+    justSubmitted,
 }: {
     data: CupSubmitPageData & { selectedUserId: string; round: NonNullable<CupSubmitPageData['round']> };
     isSubmitting: boolean;
+    justSubmitted: boolean;
 }) {
     const squadByCode = new Map(data.squad.map((player) => [player.code, player]));
     const catalogByCode = new Map(data.allPlayers.map((player) => [player.code, player]));
 
-    // Preserve previously submitted picks that exist in the manager's projected squad
-    // or in the league player catalog (so fallback picks stay visible on reload, while
-    // truly unknown codes can never lock a manager out).
-    const initialSelected = data.existingPlayers.filter((code) => squadByCode.has(code) || catalogByCode.has(code));
-    const removedExistingCount = data.existingPlayers.length - initialSelected.length;
-
-    const [selected, setSelected] = useState<number[]>(initialSelected);
+    // Always start with an empty selection — previously submitted picks are never
+    // pre-filled so changing the manager dropdown cannot reveal another team.
+    const [selected, setSelected] = useState<number[]>([]);
     const [activeTab, setActiveTab] = useState<PickerTab>(
         data.squad.length === 0 && data.allPlayers.length > 0 ? PICKER_TAB.all : PICKER_TAB.squad,
     );
@@ -280,15 +272,17 @@ function CupSubmitPicker({
 
     return (
         <>
-            {removedExistingCount > 0 ? (
+            {!data.submissionOpen && (
                 <p className={styles.notice}>
-                    {removedExistingCount} previously submitted{' '}
-                    {removedExistingCount === 1 ? 'player is' : 'players are'} no longer available
-                    {data.submissionOpen
-                        ? ` — pick ${removedExistingCount === 1 ? 'a replacement' : 'replacements'} and resubmit.`
-                        : '.'}
+                    The deadline for this round has passed — view revealed teams on the Cup page.
                 </p>
-            ) : null}
+            )}
+            {data.submissionOpen && data.hasExistingSubmission && !justSubmitted && (
+                <p className={styles.notice}>
+                    A team is already logged for this round (picks stay hidden until the deadline). Submitting again
+                    will replace it — only your latest submission counts.
+                </p>
+            )}
             {data.hasPendingTransfers ? (
                 <p className={styles.notice}>
                     Showing your projected squad including pending transfers, trades or loans
@@ -427,10 +421,17 @@ function CupSubmitPicker({
 
 export function CupSubmitPage() {
     const data = useLoaderData<CupSubmitPageData>();
-    const actionData = useActionData<CupActionData>();
+    const actionData = useActionData<CupSubmitActionData>();
     const navigation = useNavigation();
     const [searchParams, setSearchParams] = useSearchParams();
+    const [lastSubmissionId, setLastSubmissionId] = useState('');
     const isSubmitting = navigation.state === 'submitting';
+
+    // Only advance the reset token on a new successful submission so a failed
+    // submit after an earlier success does not flip the key back and wipe picks.
+    if (actionData?.submissionId && actionData.submissionId !== lastSubmissionId) {
+        setLastSubmissionId(actionData.submissionId);
+    }
 
     function handleUserChange(userId: string) {
         setUserSelection(userId, false);
@@ -498,7 +499,10 @@ export function CupSubmitPage() {
 
     const stageLabel = CUP_STAGES[data.round.stage].label;
     const subTitle = `${stageLabel}${data.round.twoLegged ? ` · Leg ${data.round.leg}` : ''}`;
-    const pickerKey = `${data.selectedUserId}:${data.selectedGameweek}:${data.existingPlayers.join(',')}`;
+    // Keyed on manager + round + successful submissionId so switching manager/round
+    // or completing a submit clears the picker synchronously (never showing previous
+    // picks), while a validation error leaves the current selection intact to fix.
+    const pickerKey = `${data.selectedUserId}:${data.selectedGameweek}:${lastSubmissionId}`;
 
     return (
         <div className={styles.page}>
@@ -526,11 +530,11 @@ export function CupSubmitPage() {
             {actionData?.error && <p className={styles.error}>{actionData.error}</p>}
             {actionData?.success && <p className={styles.success}>{actionData.message}</p>}
 
-            {/* Keyed on manager + round + loaded picks so switching resets state synchronously with no stale frame. */}
             <CupSubmitPicker
                 key={pickerKey}
                 data={{ ...data, selectedUserId: data.selectedUserId, round: data.round }}
                 isSubmitting={isSubmitting}
+                justSubmitted={Boolean(actionData?.success)}
             />
 
             <Link to="/cup" className={styles.backLink}>

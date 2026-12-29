@@ -19,6 +19,7 @@ export interface CupSubmissionResult {
     success: boolean;
     error?: string;
     message?: string;
+    submissionId?: string;
 }
 
 /**
@@ -131,11 +132,12 @@ export async function handleCupSubmission(input: {
     const outOfSquadCount = validation.outOfSquadPlayers.length;
     return {
         success: true,
+        submissionId: crypto.randomUUID(),
         message:
             outOfSquadCount > 0
                 ? `Cup team submitted (flagged for admin review — includes ${
                       outOfSquadCount === 1 ? 'a player' : `${outOfSquadCount} players`
-                  } outside your loaded squad).`
-                : 'Cup team submitted.',
+                  } outside your loaded squad). Picks stay hidden until the deadline — submit again any time to replace them.`
+                : 'Cup team submitted. Picks stay hidden until the deadline — submit again any time to replace them.',
     };
 }

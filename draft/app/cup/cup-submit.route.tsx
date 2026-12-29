@@ -14,18 +14,12 @@ import { CupSubmitPage } from './cup-submit.page';
 import { openPlayoffRounds } from './lib/knockout';
 import { getCupSubmitData } from './server/cup.server';
 import { readCupBracket, readCupConfig, readCupSubmissions } from './server/cup-sheets';
-import type { CupSubmitPageData } from './types/cup-page-types';
+import type { CupSubmitActionData, CupSubmitPageData } from './types/cup-page-types';
 import type { CupRound } from './types/cup-types';
 
 export const meta: MetaFunction = () => {
     return [{ title: 'Submit Cup Team - Fantasy Football Draft' }];
 };
-
-interface CupActionData {
-    success?: boolean;
-    error?: string;
-    message?: string;
-}
 
 export async function loader({ request }: LoaderFunctionArgs) {
     const { fplApiCache } = await import('../_shared/lib/fpl/api-cache');
@@ -103,7 +97,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
             squad: [],
             squadGameweek: null,
             hasPendingTransfers: false,
-            existingPlayers: [],
+            hasExistingSubmission: false,
             usedPlayersByGameweek: {},
             submissionOpen: false,
             deadline: String(selectionGameweek.fplEvent.deadline_time),
@@ -129,10 +123,10 @@ export async function action({ request, context }: ActionFunctionArgs) {
 
         const { handleCupSubmission } = await import('./server/actions/submit-cup-team.action');
         const result = await handleCupSubmission({ manager, division, gameweek, players });
-        return data<CupActionData>(result);
+        return data<CupSubmitActionData>(result);
     } catch (error) {
         console.error('Cup submit action error:', error);
-        return data<CupActionData>({
+        return data<CupSubmitActionData>({
             success: false,
             error: error instanceof Error ? error.message : 'Failed to submit cup team',
         });
