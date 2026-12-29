@@ -38,6 +38,7 @@ function makeData(gameweek: number, userId = 'ann', overrides: Partial<CupSubmit
             { code: 102, name: 'Saka', position: 'wa', isSub: false, isPending: false },
         ],
         squadGameweek: null,
+        hasPendingTransfers: false,
         existingPlayers: gameweek === 1 && userId === 'ann' ? [101] : [],
         usedPlayers: gameweek === 2 && userId === 'ann' ? [101] : [],
         submissionOpen: true,
@@ -137,5 +138,32 @@ describe('CupSubmitPage', () => {
         await waitFor(() => {
             expect(screen.getByText('Selected 0 / 4')).toBeDefined();
         });
+    });
+
+    it('displays projected squad notice and pending badge when pending transfers are included', async () => {
+        const Stub = createRoutesStub([
+            {
+                path: '/cup/submit',
+                loader: () =>
+                    makeData(2, 'ann', {
+                        squadGameweek: 1,
+                        hasPendingTransfers: true,
+                        existingPlayers: [],
+                        usedPlayers: [],
+                        squad: [
+                            { code: 101, name: 'Salah', position: 'wa', isSub: false, isPending: false },
+                            { code: 205, name: 'Palmer', position: 'wa', isSub: false, isPending: true },
+                        ],
+                    }),
+                Component: CupSubmitPage,
+            },
+        ]);
+
+        render(<Stub initialEntries={['/cup/submit?gameweek=2']} />);
+
+        await waitFor(() => {
+            expect(screen.getByText(/projected squad including pending transfers/i)).toBeDefined();
+        });
+        expect(screen.getByText('pending')).toBeDefined();
     });
 });

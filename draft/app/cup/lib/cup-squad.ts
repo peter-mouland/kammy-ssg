@@ -57,3 +57,32 @@ export function getCupSquad(roster: TeamRoster, pendingPlayerCodes: Set<number> 
 
     return squad;
 }
+
+/**
+ * Compare a manager's committed base roster against their transfer-projected roster.
+ *
+ * Uses `getCupSquad` on both sides so `on_loan_0` and `onLoanTo` exclusions stay in
+ * one place. `pendingPlayerCodes` lists players newly available via pending transfers,
+ * trades, or returning loans; `hasChanges` is true whenever any player entered or left
+ * the selectable squad (including a loan-out that only removes a player).
+ */
+export function diffProjectedSquad(
+    baseRoster: TeamRoster,
+    projectedRoster: TeamRoster,
+): { pendingPlayerCodes: Set<number>; hasChanges: boolean } {
+    const baseCodes = new Set(getCupSquad(baseRoster).map((player) => player.code));
+    const projectedCodes = new Set(getCupSquad(projectedRoster).map((player) => player.code));
+    const pendingPlayerCodes = new Set<number>();
+
+    for (const code of projectedCodes) {
+        if (!baseCodes.has(code)) {
+            pendingPlayerCodes.add(code);
+        }
+    }
+
+    const hasRemoved = [...baseCodes].some((code) => !projectedCodes.has(code));
+    return {
+        pendingPlayerCodes,
+        hasChanges: pendingPlayerCodes.size > 0 || hasRemoved,
+    };
+}

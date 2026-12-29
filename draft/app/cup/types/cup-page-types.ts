@@ -89,6 +89,8 @@ export interface CupSubmitPageData {
     squad: CupSquadPlayer[];
     /** The gameweek the pickable squad actually came from, when it is not the round's own. */
     squadGameweek: number | null;
+    /** True when open-gameweek pending transfers/swaps/trades/loans modified the displayed squad. */
+    hasPendingTransfers: boolean;
     existingPlayers: number[];
     /** Players used in the other leg of this round (cannot be reused). */
     usedPlayers: number[];

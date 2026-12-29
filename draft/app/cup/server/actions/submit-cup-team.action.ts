@@ -5,15 +5,14 @@ import { cupEligibleManagers } from '../../../_shared/lib/league-divisions';
 import { readDivisions } from '../../../_shared/lib/sheets/divisions';
 import { readUserTeams } from '../../../_shared/lib/sheets/user-teams';
 import type { DivisionId } from '../../../_shared/types/league-types';
-import { getLatestTeamsForGameweek } from '../../../scoring/index.server';
 import { getRoundForGameweek } from '../../lib/cup-config';
 import { isSubmissionOpen } from '../../lib/cup-deadlines';
 import { CUP_STAGES, isKnockoutStage } from '../../lib/cup-rules';
-import { getCupSquad } from '../../lib/cup-squad';
 import { findUsedPlayers, validateCupSubmission } from '../../lib/cup-submission';
 import { isManagerInStageDraw, openPlayoffRounds } from '../../lib/knockout';
 import type { CupRound, CupStageId, ProcessedCupSheetData } from '../../types/cup-types';
 import { addCupSubmission, readCupBracket, readCupConfig, readCupSubmissions } from '../cup-sheets';
+import { getProjectedCupSquad } from '../cup-squad.server';
 
 export interface CupSubmissionResult {
     success: boolean;
@@ -77,14 +76,19 @@ export async function handleCupSubmission(input: {
         return { success: false, error: `You are not in the ${CUP_STAGES[round.stage].label} draw.` };
     }
 
-    // The picker fell back to the manager's most recent squad (the round's own
-    // gameweek has no document before its deadline), so validation must read
-    // the same squad or every pick from it is refused.
-    const team = await getLatestTeamsForGameweek(eligibleTeam.divisionId, manager, gameweek);
-    if (!team) {
+    // Use the exact same projected squad helper as the picker: latest committed
+    // squad plus valid pending open-gameweek transfers/swaps/trades/loans.
+    const selectionGameweekData = (await fplApiCache.getSelectionGameweekData()) ?? null;
+    const projected = await getProjectedCupSquad({
+        divisionId: eligibleTeam.divisionId,
+        managerId: manager,
+        roundGameweek: gameweek,
+        selectionGameweekData,
+    });
+    if (!projected) {
         return { success: false, error: 'Could not find your squad for this gameweek.' };
     }
-    const squadCodes = getCupSquad(team.roster).map((player) => player.code);
+    const squadCodes = projected.squad.map((player) => player.code);
 
     // The ban works in both directions: a leg-1 submission made after leg 2 must
     // respect leg 2's players just as much as the reverse.

@@ -86,12 +86,29 @@ const CUP_BRACKET_TAB = [
     ['r16', '0', 'ann', 'dee', '', '', '', ''],
 ];
 
+const TRANSFERS_TAB = [
+    [
+        'Status',
+        'Timestamp',
+        'Manager',
+        'Transfer Out',
+        'Code Out',
+        'Transfer In',
+        'Code In',
+        'Transfer Type',
+        'Comment',
+        'Loan To',
+        'Loan From',
+    ],
+];
+
 const { handlers, store } = sheetHandlers({
     CupConfig: CUP_CONFIG_TAB,
     Cup: CUP_TAB,
     CupBracket: CUP_BRACKET_TAB,
     UserTeams: USER_TEAMS_TAB,
     Divisions: DIVISIONS_TAB,
+    'premierLeague-transfers': TRANSFERS_TAB,
 });
 const server = setupServer(googleAuthHandler, ...handlers);
 
@@ -283,5 +300,89 @@ describe('handleCupSubmission — the fallback squad', () => {
         expect(result.success).toBe(false);
         expect(result.error).toMatch(/failed to read cup bracket/i);
         expect(store.values('Cup')).toHaveLength(1);
+    });
+});
+
+describe('handleCupSubmission — projected transfers', () => {
+    const seedEventsAndPlayers = async () => {
+        await dataCache.get(CACHE_KEYS.FPL.EVENTS, async () => [
+            gameweek(1, { start: '2020-01-01T00:00:00Z', end: '2020-01-02T00:00:00Z' }),
+            gameweek(2, { start: '2020-01-02T00:00:00Z', end: '2020-01-03T00:00:00Z' }),
+            gameweek(3, { start: '2020-01-03T00:00:00Z', end: '2099-01-01T00:00:00Z' }),
+            gameweek(4, { start: '2099-01-01T00:00:00Z', end: '2099-02-01T00:00:00Z' }),
+        ]);
+        const makePlayer = (code: number, webName: string, position: string) => ({
+            id: code,
+            code,
+            web_name: webName,
+            first_name: webName,
+            second_name: webName,
+            team_code: code,
+            draft: { position, isHidden: false, isNew: false, pointsTotal: 0 },
+        });
+        await dataCache.get(CACHE_KEYS.FPL.PLAYERS, async () => [
+            makePlayer(101, 'Keeper', 'gk'),
+            makePlayer(102, 'Back', 'cb'),
+            makePlayer(103, 'Fullback', 'fb'),
+            makePlayer(104, 'MidOut', 'mid'),
+            makePlayer(205, 'MidIn', 'mid'),
+        ]);
+    };
+
+    const seedGw2Squad = async () => {
+        const slot = (playerCode: number, playerName: string, playerPosition: string) => ({
+            player: { playerCode, playerName, playerPosition, isSub: false },
+        });
+        await createDivisionTeamsDocument({
+            divisionId: 'premierLeague',
+            gameweek: 2,
+            lastUpdated: '2026-01-01T00:00:00.000Z',
+            teams: {
+                ann: {
+                    roster: {
+                        gk_0: slot(101, 'Keeper', 'gk'),
+                        cb_0: slot(102, 'Back', 'cb'),
+                        fb_0: slot(103, 'Fullback', 'fb'),
+                        mid_0: slot(104, 'MidOut', 'mid'),
+                    },
+                },
+            } as unknown as RosterByManagerId,
+            metadata: {
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+                pointsLastUpdated: null,
+                pointsLastGameweek: null,
+            },
+        } as DivisionTeamsDocument);
+    };
+
+    it('accepts an incoming pending transfer player and rejects the player transferred out', async () => {
+        await seedEventsAndPlayers();
+        await seedGw2Squad();
+        store.append('premierLeague-transfers', [
+            ['', '2026-01-05T12:00:00Z', 'ann', 'MidOut', '104', 'MidIn', '205', 'Transfer', '', '', ''],
+        ]);
+
+        const withIncoming = await submit({ players: [101, 102, 103, 205] });
+        expect(withIncoming.success).toBe(true);
+
+        const withOutgoing = await submit({ players: [101, 102, 103, 104] });
+        expect(withOutgoing.success).toBe(false);
+        expect(withOutgoing.error).toMatch(/not in your squad: 104/i);
+    });
+
+    it('does not apply a REJECTED transfer', async () => {
+        await seedEventsAndPlayers();
+        await seedGw2Squad();
+        store.append('premierLeague-transfers', [
+            ['N', '2026-01-05T12:00:00Z', 'ann', 'MidOut', '104', 'MidIn', '205', 'Transfer', '', '', ''],
+        ]);
+
+        const withIncoming = await submit({ players: [101, 102, 103, 205] });
+        expect(withIncoming.success).toBe(false);
+        expect(withIncoming.error).toMatch(/not in your squad: 205/i);
+
+        const withOriginal = await submit({ players: [101, 102, 103, 104] });
+        expect(withOriginal.success).toBe(true);
     });
 });

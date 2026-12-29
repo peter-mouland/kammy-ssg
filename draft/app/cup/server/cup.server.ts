@@ -15,12 +15,12 @@ import {
     type PlayerPointsRow,
     scoreSubmission,
 } from '../lib/cup-scoring';
-import { getCupSquad } from '../lib/cup-squad';
 import { computeLeagueStandings, getQualifiers, type ScoredSubmission } from '../lib/cup-standings';
 import { findCountingSubmission, findUsedPlayers, latestCountingSubmissions } from '../lib/cup-submission';
 import { getTeamVisibility } from '../lib/cup-visibility';
 import type { CupOverviewRow, CupPageData, CupQualifier, CupSubmitPageData } from '../types/cup-page-types';
 import type { CupConfig, CupRound, ProcessedCupSheetData } from '../types/cup-types';
+import { getProjectedCupSquad } from './cup-squad.server';
 
 /**
  * Build the cross-division cup overview for the current gameweek's round: every
@@ -197,6 +197,8 @@ export async function getCupSubmitData(input: {
     userTeams: UserTeamsSheetData[];
     selectedUser: UserTeamsSheetData | undefined;
     gameweekData: GameWeekData;
+    /** The currently open selection gameweek, used to project pending transfers onto the squad. */
+    selectionGameweekData?: GameWeekData | null;
     cupConfig: CupConfig;
     submissions: ProcessedCupSheetData[];
     fixtures: CupFixture[];
@@ -204,7 +206,7 @@ export async function getCupSubmitData(input: {
     extraRounds?: CupRound[];
     now?: Date;
 }): Promise<CupSubmitPageData> {
-    const { userTeams, selectedUser, gameweekData, cupConfig, submissions, fixtures } = input;
+    const { userTeams, selectedUser, gameweekData, selectionGameweekData, cupConfig, submissions, fixtures } = input;
     const extraRounds = input.extraRounds ?? [];
     const now = input.now ?? clockNow();
     const gameweek = gameweekData.fplEvent.id;
@@ -224,6 +226,7 @@ export async function getCupSubmitData(input: {
         division: selectedUser?.divisionId ?? null,
         squad: [],
         squadGameweek: null,
+        hasPendingTransfers: false,
         existingPlayers: [],
         usedPlayers: [],
         submissionOpen,
@@ -235,13 +238,14 @@ export async function getCupSubmitData(input: {
 
     if (!selectedUser || !round) return empty;
 
-    // Load the manager's roster from their own division. The round is picked
-    // before its deadline, when its own gameweek document does not exist yet,
-    // so fall back to the most recent squad that does: asking only for the
-    // round's gameweek left the picker empty (the live GW13 state).
-    const { getLatestTeamsForGameweek } = await import('../../scoring/index.server');
-    const team = await getLatestTeamsForGameweek(selectedUser.divisionId, selectedUser.userId, gameweek);
-    const squad = team ? getCupSquad(team.roster) : [];
+    // Load the manager's projected squad from their own division: latest committed
+    // roster plus valid open-gameweek pending transfers/swaps/trades/loans.
+    const projected = await getProjectedCupSquad({
+        divisionId: selectedUser.divisionId,
+        managerId: selectedUser.userId,
+        roundGameweek: gameweek,
+        selectionGameweekData,
+    });
 
     const existing = findCountingSubmission(submissions, selectedUser.userId, gameweek);
 
@@ -252,8 +256,9 @@ export async function getCupSubmitData(input: {
 
     return {
         ...empty,
-        squad,
-        squadGameweek: team && team.gameweek !== gameweek ? team.gameweek : null,
+        squad: projected?.squad ?? [],
+        squadGameweek: projected?.squadGameweek ?? null,
+        hasPendingTransfers: projected?.hasPendingTransfers ?? false,
         existingPlayers: existing?.players ?? [],
         usedPlayers,
     };
