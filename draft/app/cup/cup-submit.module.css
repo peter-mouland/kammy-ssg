@@ -305,7 +305,7 @@
 
 .squadHeader {
     display: grid;
-    grid-template-columns: minmax(7rem, 1fr) auto;
+    grid-template-columns: minmax(6.25rem, 1fr) auto;
     align-items: center;
     gap: var(--spacing-2);
     min-width: min-content;
@@ -329,7 +329,7 @@
 
 .playerRow {
     display: grid;
-    grid-template-columns: minmax(7rem, 1fr) auto;
+    grid-template-columns: minmax(6.25rem, 1fr) auto;
     align-items: center;
     gap: var(--spacing-2);
     width: 100%;

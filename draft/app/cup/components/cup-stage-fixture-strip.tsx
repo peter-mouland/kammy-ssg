@@ -11,9 +11,9 @@ const DIFFICULTY_CLASS: Record<number, string | undefined> = {
     5: styles.difficulty5,
 };
 
-/** Uppercase for home ("ARS"), lowercase for away ("ars"), matching Transfers' FixtureStrip. */
+/** Always uppercase club code with compact Home/Away tag ("ARS(H)" / "ARS(A)"). */
 export function formatCupStageMatch(match: CupStageMatch): string {
-    return match.isHome ? match.opponent.toUpperCase() : match.opponent.toLowerCase();
+    return `${match.opponent.toUpperCase()}(${match.isHome ? 'H' : 'A'})`;
 }
 
 function describeCupStageMatch(gw: CupStageGameweekInfo, match: CupStageMatch): string {

@@ -3,7 +3,7 @@
 .strip {
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: 3.25rem;
+    grid-auto-columns: 3.5rem;
     gap: var(--spacing-1);
     align-items: stretch;
     flex-shrink: 0;
@@ -72,9 +72,9 @@
 
 .fixture {
     display: block;
-    padding: var(--spacing-1);
+    padding: var(--spacing-1) 0;
     border-radius: var(--radius-sm);
-    font-size: var(--font-xs);
+    font-size: var(--font-2xs);
     font-weight: var(--font-weight-semibold);
     text-align: center;
     white-space: nowrap;
@@ -123,4 +123,15 @@
     text-align: center;
     font-size: var(--font-xs);
     color: var(--color-gray-500);
+}
+
+@media (min-width: 768px) {
+    .strip {
+        grid-auto-columns: 4.5rem;
+    }
+
+    .fixture {
+        padding: var(--spacing-1);
+        font-size: var(--font-xs);
+    }
 }
