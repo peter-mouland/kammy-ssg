@@ -6,7 +6,12 @@ import type { PlayerGameweekStatsData, Points } from '../../_shared/types/perfor
 import type { EnhancedPlayerData } from '../../_shared/types/player-types';
 import type { PlayersSheetData } from '../../_shared/types/sheets-types';
 import type { TeamPositionSlot } from '../../_shared/types/squad-types';
-import { calculateGameweekPoints, calculateSeasonPoints, getFullBreakdown } from './calculations';
+import {
+    calculateDefensiveActions,
+    calculateGameweekPoints,
+    calculateSeasonPoints,
+    getFullBreakdown,
+} from './calculations';
 import { convertToPlayerGameweeksStats, convertToSingleGameweeksStats } from './data-conversion';
 
 const baselineStats = {
@@ -116,7 +121,15 @@ export function generateGameweekData(
             throw new Error(e.message);
         }
         try {
-            stats = convertToSingleGameweeksStats(gameweekStats);
+            stats = {
+                ...convertToSingleGameweeksStats(gameweekStats),
+                // Our own count for our position, not FPL's `defensiveContribution`, so the
+                // stat stored beside the points is the one the points were scored from.
+                defensiveContribution: gameweekStats.reduce(
+                    (total, match) => total + calculateDefensiveActions(match, position),
+                    0,
+                ),
+            };
         } catch (e) {
             console.error('issue in convertToSingleGameweeksStats');
             throw new Error(e.message);
