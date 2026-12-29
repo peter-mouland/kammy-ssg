@@ -71,6 +71,36 @@ export function findGroupUsedPlayers(
 }
 
 /**
+ * Map of `playerCode -> gameweek` for every player a manager cannot reuse in
+ * this round (the other leg of a two-legged knockout, or every other gameweek
+ * of the league stage, rule 4.10). Empty for single-leg Final / play-off.
+ */
+export function findUsedPlayersByGameweek(
+    submissions: ProcessedCupSheetData[],
+    manager: ManagerId,
+    cupConfig: CupConfig,
+    round: CupRound,
+): Record<number, number> {
+    const usedByGameweek: Record<number, number> = {};
+    const otherGameweek = getOtherLegGameweek(cupConfig, round);
+    if (otherGameweek !== null) {
+        for (const code of findCountingSubmission(submissions, manager, otherGameweek)?.players ?? []) {
+            usedByGameweek[code] = otherGameweek;
+        }
+        return usedByGameweek;
+    }
+    if (round.stage === 'league') {
+        for (const other of cupConfig.league) {
+            if (other === round.gameweek) continue;
+            for (const code of findCountingSubmission(submissions, manager, other)?.players ?? []) {
+                usedByGameweek[code] = other;
+            }
+        }
+    }
+    return usedByGameweek;
+}
+
+/**
  * Players a manager cannot pick in this round.
  *
  * The single source for the submit path, the picker UI data and autopicks, so
@@ -84,14 +114,7 @@ export function findUsedPlayers(
     cupConfig: CupConfig,
     round: CupRound,
 ): number[] {
-    const otherGameweek = getOtherLegGameweek(cupConfig, round);
-    if (otherGameweek !== null) {
-        return findCountingSubmission(submissions, manager, otherGameweek)?.players ?? [];
-    }
-    if (round.stage === 'league') {
-        return findGroupUsedPlayers(submissions, manager, cupConfig, round.gameweek);
-    }
-    return [];
+    return Object.keys(findUsedPlayersByGameweek(submissions, manager, cupConfig, round)).map(Number);
 }
 
 /**

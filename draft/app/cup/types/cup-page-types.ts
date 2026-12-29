@@ -1,7 +1,7 @@
 /* Location: app/cup/types/cup-page-types.ts */
 
 import type { DivisionId, ManagerId, UserTeamsSheetData } from '../../_shared/types/league-types';
-import type { CupFixture } from '../lib/cup-fixtures';
+import type { CupFixture, CupStageFixturesByTeamCode, CupStageGameweekInfo } from '../lib/cup-fixtures';
 import type { CupLeagueTable } from '../lib/cup-leagues';
 import type { CupMatchupView } from '../lib/cup-matchups';
 import type { CupSquadPlayer } from '../lib/cup-squad';
@@ -92,13 +92,17 @@ export interface CupSubmitPageData {
     /** True when open-gameweek pending transfers/swaps/trades/loans modified the displayed squad. */
     hasPendingTransfers: boolean;
     existingPlayers: number[];
-    /** Players used in the other leg of this round (cannot be reused). */
+    /** Players used in another gameweek of this stage (cannot be reused). */
     usedPlayers: number[];
+    /** Map of playerCode -> gameweek where that player was already used in this stage. */
+    usedPlayersByGameweek: Record<number, number>;
     submissionOpen: boolean;
     deadline: string | null;
     /** The gameweek being submitted for, and all selectable cup gameweeks. */
     selectedGameweek: number;
     gameweekOptions: CupGameweekOption[];
-    /** Real-world fixtures for the viewed gameweek. */
-    fixtures: CupFixture[];
+    /** Every gameweek in the viewed cup stage, with current/completed status for column headers. */
+    stageGameweeks: CupStageGameweekInfo[];
+    /** Per-club fixtures across all `stageGameweeks`, keyed by FPL team code. */
+    stageFixturesByTeamCode: CupStageFixturesByTeamCode;
 }

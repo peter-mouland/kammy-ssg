@@ -175,7 +175,6 @@ describe('getCupSubmitData squad picker', () => {
             gameweekData,
             cupConfig: { ...CONFIG, league: [22] },
             submissions: [],
-            fixtures: [],
             now: new Date('2026-06-01T00:00:00Z'),
         });
 
@@ -199,7 +198,6 @@ describe('getCupSubmitData squad picker', () => {
                 submission('ann', [1, 2], { gameweek: 21, status: 'CONFIRMED' }),
                 submission('ann', [3, 4], { gameweek: 21, status: 'REJECTED' }),
             ],
-            fixtures: [],
             now: new Date('2026-06-01T00:00:00Z'),
         });
 

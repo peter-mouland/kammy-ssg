@@ -156,3 +156,24 @@ describe('parse/serialize config rows (sheet round-trip)', () => {
         expect(parseCupConfig(serializeCupConfig(CONFIG))).toEqual(CONFIG);
     });
 });
+
+describe('getStageGameweeks', () => {
+    it('returns sorted league gameweeks, knockout leg pairs, final, and play-off gameweeks', async () => {
+        const { getStageGameweeks } = await import('./cup-config');
+        expect(
+            getStageGameweeks(
+                { ...CONFIG, league: [23, 21, 22] },
+                { stage: 'league', leg: 1, gameweek: 22, playersRequired: 4, twoLegged: false },
+            ),
+        ).toEqual([21, 22, 23]);
+        expect(
+            getStageGameweeks(CONFIG, { stage: 'sf', leg: 2, gameweek: 32, playersRequired: 4, twoLegged: true }),
+        ).toEqual([30, 32]);
+        expect(
+            getStageGameweeks(CONFIG, { stage: 'final', leg: 1, gameweek: 33, playersRequired: 6, twoLegged: false }),
+        ).toEqual([33]);
+        expect(
+            getStageGameweeks(CONFIG, { stage: 'playoff', leg: 1, gameweek: 29, playersRequired: 4, twoLegged: false }),
+        ).toEqual([29]);
+    });
+});
