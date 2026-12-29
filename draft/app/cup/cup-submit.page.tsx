@@ -497,10 +497,10 @@ export function CupSubmitPage() {
                 title="Submit Cup Team"
                 subTitle={subTitle}
                 actions={
-                    <>
+                    <div className={styles.pickers}>
                         {gameweekPicker}
                         {managerPicker}
-                    </>
+                    </div>
                 }
             />
 
