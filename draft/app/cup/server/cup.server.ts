@@ -252,7 +252,7 @@ export async function getCupSubmitData(input: {
         squad: [],
         squadGameweek: null,
         hasPendingTransfers: false,
-        existingPlayers: [],
+        hasExistingSubmission: false,
         usedPlayersByGameweek: {},
         submissionOpen,
         deadline,
@@ -284,19 +284,31 @@ export async function getCupSubmitData(input: {
         };
     });
 
+    // Never return previously submitted player codes to /cup/submit: because any
+    // user can switch the manager dropdown, returning picks would let opponents
+    // spy on submitted teams before the deadline. Only expose whether a counting
+    // submission is on record (matching /cup's public "Submitted" indicator).
     const existing = findCountingSubmission(submissions, selectedUser.userId, gameweek);
 
-    // The reuse ban covers both directions of a two-legged round and every
-    // other league gameweek (rule 4.10), so used players stay disabled in the
-    // picker and rejected on submit.
-    const usedPlayersByGameweek = findUsedPlayersByGameweek(submissions, selectedUser.userId, cupConfig, round);
+    // Similarly, only show `Used GWx` badges for other stage rounds whose deadline
+    // has already passed (publicly revealed on /cup). Unrevealed open rounds are
+    // still enforced server-side on submit without leaking picks via the picker UI.
+    const rawUsedPlayersByGameweek = findUsedPlayersByGameweek(submissions, selectedUser.userId, cupConfig, round);
+    const eventByGameweek = new Map(events.map((event) => [event.fplEvent.id, event]));
+    const usedPlayersByGameweek: Record<number, number> = {};
+    for (const [code, otherGameweek] of Object.entries(rawUsedPlayersByGameweek)) {
+        const otherEvent = eventByGameweek.get(otherGameweek);
+        if (otherEvent && isDeadlinePassed(otherEvent, now)) {
+            usedPlayersByGameweek[Number(code)] = otherGameweek;
+        }
+    }
 
     return {
         ...empty,
         squad,
         squadGameweek: projected?.squadGameweek ?? null,
         hasPendingTransfers: projected?.hasPendingTransfers ?? false,
-        existingPlayers: existing?.players ?? [],
+        hasExistingSubmission: existing !== undefined,
         usedPlayersByGameweek,
     };
 }

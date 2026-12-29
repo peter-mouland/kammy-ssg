@@ -125,7 +125,7 @@ const seed = (window: { start: string; end: string }) =>
     ]);
 
 /** Submitting reaches Firestore if it gets far enough; surface that as an error string. */
-const submit = (over: Partial<Parameters<typeof action.handleCupSubmission>[0]> = {}) =>
+const submit = (over: Partial<Parameters<typeof action.handleCupSubmission>[0]> = {}): Promise<action.CupSubmissionResult> =>
     action
         .handleCupSubmission({ manager: 'ann', division: 'premierLeague', gameweek: 3, players: SQUAD, ...over })
         .catch((error: Error) => ({ success: false, error: error.message, message: undefined }));
@@ -423,5 +423,24 @@ describe('handleCupSubmission — projected transfers', () => {
         const rejected = await submit({ players: [101, 102, 103, 999] });
         expect(rejected.success).toBe(false);
         expect(rejected.error).toMatch(/not in your squad: 999/i);
+    });
+
+    it('appends every resubmission as a logged row with a distinct submissionId so the latest submission counts', async () => {
+        await seedEventsAndPlayers();
+        await seedGw2Squad();
+
+        const first = await submit({ players: [101, 102, 103, 104] });
+        const second = await submit({ players: [104, 103, 102, 101] });
+
+        expect(first.success).toBe(true);
+        expect(second.success).toBe(true);
+        expect(first.submissionId).toBeTruthy();
+        expect(second.submissionId).toBeTruthy();
+        expect(second.submissionId).not.toBe(first.submissionId);
+
+        const cupRows = store.values('Cup');
+        expect(cupRows).toHaveLength(3); // header + 2 logged submissions
+        expect(cupRows[1]?.[7]).toBe('101,102,103,104');
+        expect(cupRows[2]?.[7]).toBe('104,103,102,101');
     });
 });
