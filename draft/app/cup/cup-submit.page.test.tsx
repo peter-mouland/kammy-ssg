@@ -387,4 +387,48 @@ describe('CupSubmitPage', () => {
         });
         expect(screen.getByRole('button', { name: /Palmer/ })).toBeDefined();
     });
+
+    it('supports accent-insensitive search, preserves out-of-squad existingPlayers on reload, and expands >50 catalog players', async () => {
+        const manyPlayers = [
+            { code: 500, name: 'Ødegaard', position: 'mid' as const, teamCode: 3, clubShortName: 'ARS' },
+            ...Array.from({ length: 54 }, (_, i) => ({
+                code: 600 + i,
+                name: `Player ${String(i + 1).padStart(2, '0')}`,
+                position: 'mid' as const,
+                teamCode: 8,
+                clubShortName: 'CHE',
+            })),
+        ];
+
+        const Stub = createRoutesStub([
+            {
+                path: '/cup/submit',
+                loader: () =>
+                    makeData(2, 'ann', {
+                        // 500 (Ødegaard) is not in ann's squad, only in allPlayers — must remain selected on reload.
+                        existingPlayers: [102, 500],
+                        usedPlayersByGameweek: {},
+                        allPlayers: manyPlayers,
+                    }),
+                Component: CupSubmitPage,
+            },
+        ]);
+
+        render(<Stub initialEntries={['/cup/submit?gameweek=2']} />);
+
+        await waitFor(() => {
+            expect(screen.getByText('Selected 2 / 4')).toBeDefined();
+        });
+        expect(screen.getByText(/1 selected player is not in your loaded squad/i)).toBeDefined();
+
+        fireEvent.click(screen.getByRole('tab', { name: 'All Players (55)' }));
+        expect(screen.getByText('Showing 50 of 55 players')).toBeDefined();
+        fireEvent.click(screen.getByRole('button', { name: 'Show all 55 players' }));
+        expect(screen.queryByText('Showing 50 of 55 players')).toBeNull();
+
+        // Accent-insensitive search ("odegaard" finds "Ødegaard")
+        fireEvent.change(screen.getByLabelText('Search players'), { target: { value: 'odegaard' } });
+        expect(screen.getByRole('button', { name: /#2 Ødegaard/ })).toBeDefined();
+        expect(screen.queryByRole('button', { name: /Player 01/ })).toBeNull();
+    });
 });

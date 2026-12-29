@@ -415,4 +415,13 @@ describe('handleCupSubmission — projected transfers', () => {
             'Out-of-squad pick: Keeper (101), Back (102), Fullback (103), MidOut (104)',
         );
     });
+
+    it('falls back to strict squad-only validation when the FPL player catalog is unavailable', async () => {
+        await seed(OPEN);
+        await seedGw2Squad();
+        // CACHE_KEYS.FPL.PLAYERS is empty -> catalogCodes is undefined -> non-squad picks are rejected.
+        const rejected = await submit({ players: [101, 102, 103, 999] });
+        expect(rejected.success).toBe(false);
+        expect(rejected.error).toMatch(/not in your squad: 999/i);
+    });
 });

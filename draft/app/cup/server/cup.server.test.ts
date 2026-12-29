@@ -94,6 +94,25 @@ describe('getCupStandings', () => {
         expect(standings.find((s) => s.manager === 'ann')?.disqualified).toBe(false);
     });
 
+    it('does not treat an out-of-squad audit adminReason as an autopick', () => {
+        const { standings } = getCupStandings({
+            userTeams: USER_TEAMS,
+            cupConfig: CONFIG,
+            submissions: [
+                submission('ann', [1], {
+                    status: 'PENDING',
+                    submittedByAdmin: false,
+                    adminReason: 'Out-of-squad pick: Palmer (1)',
+                }),
+                submission('bob', [2]),
+            ],
+            pointsRows: POINTS,
+        });
+
+        const ann = standings.find((s) => s.manager === 'ann');
+        expect(ann).toMatchObject({ points: 5, autopickCount: 0, disqualified: false });
+    });
+
     it('ignores a rejected row, scoring the earlier valid team instead', () => {
         const { standings } = getCupStandings({
             userTeams: USER_TEAMS,
