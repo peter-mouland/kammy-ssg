@@ -11,13 +11,6 @@ const DIFFICULTY_CLASS: Record<number, string | undefined> = {
     5: styles.difficulty5,
 };
 
-function gridModifier(count: number): string {
-    if (count <= 1) return styles.cols1;
-    if (count === 2) return styles.cols2;
-    if (count === 3) return styles.cols3;
-    return styles.cols4;
-}
-
 /** Uppercase for home ("ARS"), lowercase for away ("ars"), matching Transfers' FixtureStrip. */
 export function formatCupStageMatch(match: CupStageMatch): string {
     return match.isHome ? match.opponent.toUpperCase() : match.opponent.toLowerCase();
@@ -38,19 +31,21 @@ export function CupStageFixtureHeader({ stageGameweeks }: CupStageFixtureHeaderP
     if (stageGameweeks.length === 0) return null;
 
     return (
-        <div className={`${styles.strip} ${gridModifier(stageGameweeks.length)}`}>
+        <span className={styles.strip}>
             {stageGameweeks.map((gw) => (
-                <div
+                <span
                     key={gw.gameweek}
+                    title={gw.label}
                     className={`${styles.headerCell} ${gw.isCurrent ? styles.currentHeader : ''} ${
                         gw.isCompleted ? styles.completedHeader : ''
                     }`}
                 >
-                    <span className={styles.headerLabel}>{gw.label}</span>
+                    {gw.legLabel && <span className={styles.headerLeg}>{gw.legLabel}</span>}
+                    <span className={styles.headerLabel}>{`GW${gw.gameweek}`}</span>
                     {gw.isCompleted && <span className={styles.doneBadge}>Done</span>}
-                </div>
+                </span>
             ))}
-        </div>
+        </span>
     );
 }
 
@@ -61,6 +56,7 @@ interface CupStageFixtureStripProps {
 
 /**
  * One player's club fixtures across every gameweek in the viewed cup stage.
+ * Uses phrasing-only elements (`<span>`) so it can live inside a `<button>` row.
  * Completed legs render greyed out; the active round column is highlighted;
  * doubles stack vertically and blanks render a muted dash.
  */
@@ -70,7 +66,7 @@ export function CupStageFixtureStrip({ stageGameweeks, teamGameweeks }: CupStage
     const fixturesByGameweek = new Map(teamGameweeks?.map((slot) => [slot.gameweek, slot.fixtures]) ?? []);
 
     return (
-        <div className={`${styles.strip} ${gridModifier(stageGameweeks.length)}`}>
+        <span className={styles.strip}>
             {stageGameweeks.map((gw) => {
                 const matches = fixturesByGameweek.get(gw.gameweek);
                 const cellClass = `${styles.gameweekCell} ${gw.isCurrent ? styles.currentCell : ''} ${
@@ -79,27 +75,27 @@ export function CupStageFixtureStrip({ stageGameweeks, teamGameweeks }: CupStage
 
                 if (!matches) {
                     return (
-                        <div key={gw.gameweek} className={cellClass}>
+                        <span key={gw.gameweek} className={cellClass}>
                             <span className={styles.unknown}>–</span>
-                        </div>
+                        </span>
                     );
                 }
 
                 if (matches.length === 0) {
                     return (
-                        <div key={gw.gameweek} className={cellClass}>
+                        <span key={gw.gameweek} className={cellClass}>
                             <span className={`${styles.fixture} ${styles.blank}`} title={`No game in ${gw.label}`}>
                                 –
                             </span>
-                        </div>
+                        </span>
                     );
                 }
 
                 return (
-                    <div key={gw.gameweek} className={cellClass}>
-                        {matches.map((match) => (
+                    <span key={gw.gameweek} className={cellClass}>
+                        {matches.map((match, index) => (
                             <span
-                                key={`${match.opponent}-${match.isHome}`}
+                                key={`${match.opponent}-${match.isHome}-${index}`}
                                 className={`${styles.fixture} ${
                                     gw.isCompleted
                                         ? styles.completedFixture
@@ -110,9 +106,9 @@ export function CupStageFixtureStrip({ stageGameweeks, teamGameweeks }: CupStage
                                 {formatCupStageMatch(match)}
                             </span>
                         ))}
-                    </div>
+                    </span>
                 );
             })}
-        </div>
+        </span>
     );
 }

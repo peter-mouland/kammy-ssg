@@ -2,24 +2,11 @@
 
 .strip {
     display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 3.5rem;
     gap: var(--spacing-1);
     align-items: stretch;
-}
-
-.cols1 {
-    grid-template-columns: minmax(3.25rem, 1fr);
-}
-
-.cols2 {
-    grid-template-columns: repeat(2, minmax(3.25rem, 1fr));
-}
-
-.cols3 {
-    grid-template-columns: repeat(3, minmax(2.75rem, 1fr));
-}
-
-.cols4 {
-    grid-template-columns: repeat(4, minmax(2.5rem, 1fr));
+    flex-shrink: 0;
 }
 
 .headerCell {
@@ -36,23 +23,31 @@
     text-align: center;
 }
 
+.completedHeader {
+    color: var(--color-gray-600);
+}
+
 .currentHeader {
     background-color: var(--color-primary-light);
     color: var(--color-primary-hover);
 }
 
-.completedHeader {
-    color: var(--color-gray-400);
+.headerLeg {
+    font-size: var(--font-2xs);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1;
+    white-space: nowrap;
 }
 
 .headerLabel {
+    line-height: 1.1;
     white-space: nowrap;
 }
 
 .doneBadge {
     font-size: var(--font-2xs);
     font-weight: var(--font-weight-medium);
-    color: var(--color-gray-500);
+    color: var(--color-gray-600);
     background-color: var(--color-gray-100);
     border-radius: var(--radius-sm);
     padding: 0 var(--spacing-1);
@@ -72,7 +67,7 @@
 }
 
 .completedCell {
-    opacity: 0.55;
+    opacity: 0.65;
 }
 
 .fixture {
@@ -114,12 +109,12 @@
 
 .completedFixture {
     background-color: var(--color-gray-200);
-    color: var(--color-gray-600);
+    color: var(--color-gray-700);
 }
 
 .blank {
     background-color: var(--color-gray-50);
-    color: var(--color-gray-400);
+    color: var(--color-gray-500);
     border: 1px dashed var(--color-gray-300);
 }
 
@@ -127,5 +122,5 @@
     display: block;
     text-align: center;
     font-size: var(--font-xs);
-    color: var(--color-gray-400);
+    color: var(--color-gray-500);
 }

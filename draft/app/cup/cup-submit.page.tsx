@@ -32,7 +32,6 @@ function CupSubmitPicker({
 
     const [selected, setSelected] = useState<number[]>(initialSelected);
     const required = data.round.playersRequired;
-    const usedPlayers = new Set(data.usedPlayers);
 
     function toggle(code: number) {
         setSelected((current) => {
@@ -77,66 +76,64 @@ function CupSubmitPicker({
                     No squad is available for your division yet, so there is nobody to pick. An admin needs to commit
                     teams for your division, after which this picker loads automatically.
                 </p>
-            ) : null}
+            ) : (
+                <Form method="post">
+                    <input type="hidden" name="manager" value={data.selectedUserId} />
+                    <input type="hidden" name="division" value={data.division ?? ''} />
+                    <input type="hidden" name="gameweek" value={data.round.gameweek} />
+                    <input type="hidden" name="players" value={selected.join(',')} />
 
-            <Form method="post">
-                <input type="hidden" name="manager" value={data.selectedUserId} />
-                <input type="hidden" name="division" value={data.division ?? ''} />
-                <input type="hidden" name="gameweek" value={data.round.gameweek} />
-                <input type="hidden" name="players" value={selected.join(',')} />
-
-                <section className={styles.tray} aria-label="Selected cup team">
-                    <div className={styles.trayHeader}>
-                        <div>
-                            <p className={styles.counter}>
-                                Selected {selected.length} / {required}
-                            </p>
-                            <p className={styles.hint}>
-                                Pick in rank order — your first pick settles tied scores first (rule 4.7).
-                            </p>
+                    <section className={styles.tray} aria-label="Selected cup team">
+                        <div className={styles.trayHeader}>
+                            <div>
+                                <p className={styles.counter}>
+                                    Selected {selected.length} / {required}
+                                </p>
+                                <p className={styles.hint}>
+                                    Pick in rank order — your first pick settles tied scores first (rule 4.7).
+                                </p>
+                            </div>
+                            <button
+                                type="submit"
+                                className={styles.submit}
+                                disabled={isSubmitting || selected.length !== required || !data.submissionOpen}
+                            >
+                                {isSubmitting ? 'Submitting…' : 'Submit team'}
+                            </button>
                         </div>
-                        <button
-                            type="submit"
-                            className={styles.submit}
-                            disabled={isSubmitting || selected.length !== required || !data.submissionOpen}
-                        >
-                            {isSubmitting ? 'Submitting…' : 'Submit team'}
-                        </button>
-                    </div>
 
-                    <div className={styles.selectedSlots}>
-                        {slots.map((slotIndex) => {
-                            const code = selected[slotIndex];
-                            const player = code !== undefined ? squadByCode.get(code) : undefined;
-                            if (!player) {
+                        <div className={styles.selectedSlots}>
+                            {slots.map((slotIndex) => {
+                                const code = selected[slotIndex];
+                                const player = code !== undefined ? squadByCode.get(code) : undefined;
+                                if (!player) {
+                                    return (
+                                        <span key={`empty-${slotIndex}`} className={styles.emptySlot}>
+                                            #{slotIndex + 1} —
+                                        </span>
+                                    );
+                                }
                                 return (
-                                    <span key={`empty-${slotIndex}`} className={styles.emptySlot}>
-                                        #{slotIndex + 1} —
+                                    <span key={player.code} className={styles.selectedChip}>
+                                        <span className={styles.chipRank}>#{slotIndex + 1}</span>
+                                        <span className={styles.chipName}>{player.name}</span>
+                                        {player.isPending && <span className={styles.pendingBadge}>pending</span>}
+                                        {data.submissionOpen && (
+                                            <button
+                                                type="button"
+                                                className={styles.chipRemove}
+                                                aria-label={`Remove ${player.name}`}
+                                                onClick={() => remove(player.code)}
+                                            >
+                                                ×
+                                            </button>
+                                        )}
                                     </span>
                                 );
-                            }
-                            return (
-                                <span key={player.code} className={styles.selectedChip}>
-                                    <span className={styles.chipRank}>#{slotIndex + 1}</span>
-                                    <span className={styles.chipName}>{player.name}</span>
-                                    {player.isPending && <span className={styles.pendingBadge}>pending</span>}
-                                    {data.submissionOpen && (
-                                        <button
-                                            type="button"
-                                            className={styles.chipRemove}
-                                            aria-label={`Remove ${player.name}`}
-                                            onClick={() => remove(player.code)}
-                                        >
-                                            ×
-                                        </button>
-                                    )}
-                                </span>
-                            );
-                        })}
-                    </div>
-                </section>
+                            })}
+                        </div>
+                    </section>
 
-                {data.squad.length > 0 && (
                     <div className={styles.squadTable}>
                         <div className={styles.squadHeader}>
                             <span className={styles.squadHeaderTitle}>Player</span>
@@ -146,7 +143,7 @@ function CupSubmitPicker({
                         <div className={styles.squadRows}>
                             {data.squad.map((player) => {
                                 const usedInGw = data.usedPlayersByGameweek[player.code];
-                                const isUsed = usedPlayers.has(player.code) || usedInGw !== undefined;
+                                const isUsed = usedInGw !== undefined;
                                 const rank = selected.indexOf(player.code) + 1;
                                 const isChecked = rank > 0;
                                 const teamFixtures =
@@ -164,12 +161,12 @@ function CupSubmitPicker({
                                         disabled={isUsed || !data.submissionOpen}
                                         onClick={() => toggle(player.code)}
                                     >
-                                        <div className={styles.playerInfo}>
-                                            <div className={styles.playerTitleLine}>
+                                        <span className={styles.playerInfo}>
+                                            <span className={styles.playerTitleLine}>
                                                 {isChecked && <span className={styles.rankBadge}>#{rank}</span>}
                                                 <span className={styles.playerName}>{player.name}</span>
-                                            </div>
-                                            <div className={styles.playerMeta}>
+                                            </span>
+                                            <span className={styles.playerMeta}>
                                                 <span className={styles.playerPosition}>{player.position}</span>
                                                 {player.clubShortName && (
                                                     <span className={styles.playerClub}>{player.clubShortName}</span>
@@ -177,15 +174,11 @@ function CupSubmitPicker({
                                                 {player.isPending && (
                                                     <span className={styles.pendingBadge}>pending</span>
                                                 )}
-                                                {isUsed && (
-                                                    <span className={styles.usedBadge}>
-                                                        {usedInGw !== undefined
-                                                            ? `Used GW${usedInGw}`
-                                                            : 'already used in this stage'}
-                                                    </span>
+                                                {usedInGw !== undefined && (
+                                                    <span className={styles.usedBadge}>{`Used GW${usedInGw}`}</span>
                                                 )}
-                                            </div>
-                                        </div>
+                                            </span>
+                                        </span>
 
                                         <CupStageFixtureStrip
                                             stageGameweeks={data.stageGameweeks}
@@ -196,8 +189,8 @@ function CupSubmitPicker({
                             })}
                         </div>
                     </div>
-                )}
-            </Form>
+                </Form>
+            )}
         </>
     );
 }

@@ -251,4 +251,52 @@ describe('/cup/submit loader — projected squad', () => {
             { gameweek: 3, fixtures: [{ opponent: 'CHE', isHome: false, difficulty: 3 }] },
         ]);
     });
+
+    it('returns L1/L2 stage headers and leg-1 reuse lock for a two-legged knockout round, even if FPL players lookup fails', async () => {
+        await dataCache.get(CACHE_KEYS.FPL.EVENTS, async () => [
+            makeEvent(3, '2020-01-03T00:00:00Z', '2020-01-04T00:00:00Z'),
+            makeEvent(4, '2020-01-04T00:00:00Z', '2020-01-05T00:00:00Z'),
+            makeEvent(5, '2020-01-05T00:00:00Z', '2099-01-01T00:00:00Z'),
+        ]);
+        await dataCache.get(CACHE_KEYS.FPL.TEAMS, async () => []);
+        await dataCache.get(CACHE_KEYS.FPL.FIXTURES, async () => []);
+        // Leave CACHE_KEYS.FPL.PLAYERS unseeded so getPlayersByCode() hits empty Firestore and degrades gracefully.
+
+        const slot = (playerCode: number, playerName: string, playerPosition: string) => ({
+            player: { playerCode, playerName, playerPosition, isSub: false },
+        });
+        await createDivisionTeamsDocument({
+            divisionId: 'premierLeague',
+            gameweek: 4,
+            lastUpdated: '2026-01-01T00:00:00.000Z',
+            teams: {
+                ann: {
+                    roster: {
+                        gk_0: slot(101, 'Keeper', 'gk'),
+                        cb_0: slot(102, 'Back', 'cb'),
+                    },
+                },
+            } as unknown as RosterByManagerId,
+            metadata: {
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+                pointsLastUpdated: null,
+                pointsLastGameweek: null,
+            },
+        } as DivisionTeamsDocument);
+
+        store.append('Cup', [
+            ['CONFIRMED', '2020-01-04T10:00:00Z', 'ann', 'premierLeague', '4', 'r16', '1', '101', 'FALSE', ''],
+        ]);
+
+        const pageData = await load('?userId=ann&gameweek=5');
+
+        expect(pageData.stageGameweeks).toEqual([
+            { gameweek: 4, label: 'L1 · GW4', legLabel: 'L1', isCurrent: false, isCompleted: true },
+            { gameweek: 5, label: 'L2 · GW5', legLabel: 'L2', isCurrent: true, isCompleted: false },
+        ]);
+        expect(pageData.usedPlayersByGameweek).toEqual({ 101: 4 });
+        expect(pageData.squad.map((p) => p.code)).toEqual([101, 102]);
+        expect(pageData.squad[0]?.teamCode).toBeUndefined();
+    });
 });

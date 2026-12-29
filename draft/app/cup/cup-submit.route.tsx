@@ -104,7 +104,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
             squadGameweek: null,
             hasPendingTransfers: false,
             existingPlayers: [],
-            usedPlayers: [],
             usedPlayersByGameweek: {},
             submissionOpen: false,
             deadline: String(selectionGameweek.fplEvent.deadline_time),

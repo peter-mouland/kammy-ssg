@@ -26,8 +26,10 @@ export interface CupStageMatch {
 /** Metadata for one gameweek column in the cup submit stage fixture strip. */
 export interface CupStageGameweekInfo {
     gameweek: number;
-    /** Short column header, e.g. "GW21" for league/final or "L1 · GW24" for knockouts. */
+    /** Accessible column label, e.g. "GW21" for league/final or "L1 · GW24" for knockouts. */
     label: string;
+    /** Optional leg prefix ("L1" / "L2") for two-legged knockout headers so they fit narrow columns. */
+    legLabel?: string;
     isCurrent: boolean;
     isCompleted: boolean;
 }
@@ -58,7 +60,8 @@ export function buildCupFixtures(fixtures: FplFixtureData[], teams: FplTeam[], g
 
 /**
  * Column metadata for every gameweek in the viewed cup stage.
- * A leg counts as completed once its deadline has passed (or FPL marks it finished).
+ * A leg counts as completed once its deadline has passed according to the app clock
+ * (never `fplEvent.finished`, which is frozen in captured season fixtures).
  */
 export function buildCupStageGameweeks(
     round: CupRound,
@@ -69,11 +72,13 @@ export function buildCupStageGameweeks(
     const eventById = new Map(events.map((event) => [event.fplEvent.id, event]));
     return stageGameweeks.map((gameweek, index) => {
         const event = eventById.get(gameweek);
-        const isCompleted = event ? event.fplEvent.finished || isDeadlinePassed(event, now) : false;
-        const label = round.twoLegged ? `L${index + 1} · GW${gameweek}` : `GW${gameweek}`;
+        const isCompleted = event ? isDeadlinePassed(event, now) : false;
+        const legLabel = round.twoLegged ? `L${index + 1}` : undefined;
+        const label = legLabel ? `${legLabel} · GW${gameweek}` : `GW${gameweek}`;
         return {
             gameweek,
             label,
+            ...(legLabel ? { legLabel } : {}),
             isCurrent: gameweek === round.gameweek,
             isCompleted,
         };

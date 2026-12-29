@@ -60,14 +60,15 @@ export function findGroupUsedPlayers(
     cupConfig: CupConfig,
     gameweek: number,
 ): number[] {
-    const used = new Set<number>();
-    for (const other of cupConfig.league) {
-        if (other === gameweek) continue;
-        for (const code of findCountingSubmission(submissions, manager, other)?.players ?? []) {
-            used.add(code);
-        }
-    }
-    return [...used];
+    return Object.keys(
+        findUsedPlayersByGameweek(submissions, manager, cupConfig, {
+            stage: 'league',
+            leg: 1,
+            gameweek,
+            playersRequired: 4,
+            twoLegged: false,
+        }),
+    ).map(Number);
 }
 
 /**

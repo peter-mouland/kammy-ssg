@@ -92,8 +92,6 @@ export interface CupSubmitPageData {
     /** True when open-gameweek pending transfers/swaps/trades/loans modified the displayed squad. */
     hasPendingTransfers: boolean;
     existingPlayers: number[];
-    /** Players used in another gameweek of this stage (cannot be reused). */
-    usedPlayers: number[];
     /** Map of playerCode -> gameweek where that player was already used in this stage. */
     usedPlayersByGameweek: Record<number, number>;
     submissionOpen: boolean;

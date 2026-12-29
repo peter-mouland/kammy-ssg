@@ -251,7 +251,6 @@ export async function getCupSubmitData(input: {
         squadGameweek: null,
         hasPendingTransfers: false,
         existingPlayers: [],
-        usedPlayers: [],
         usedPlayersByGameweek: {},
         submissionOpen,
         deadline,
@@ -288,7 +287,6 @@ export async function getCupSubmitData(input: {
     // other league gameweek (rule 4.10), so used players stay disabled in the
     // picker and rejected on submit.
     const usedPlayersByGameweek = findUsedPlayersByGameweek(submissions, selectedUser.userId, cupConfig, round);
-    const usedPlayers = Object.keys(usedPlayersByGameweek).map(Number);
 
     return {
         ...empty,
@@ -296,7 +294,6 @@ export async function getCupSubmitData(input: {
         squadGameweek: projected?.squadGameweek ?? null,
         hasPendingTransfers: projected?.hasPendingTransfers ?? false,
         existingPlayers: existing?.players ?? [],
-        usedPlayers,
         usedPlayersByGameweek,
     };
 }
