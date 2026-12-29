@@ -447,7 +447,7 @@ describe('handleCupSubmission — projected transfers', () => {
     it('does not echo player codes from an unrevealed round in reuse validation errors or on wrong-count probes', async () => {
         await seedEventsAndPlayers();
         await seedGw2Squad();
-        // Admin pre-entered a submission for future open GW4 (deadline 2099 -> not yet passed),
+        // Admin pre-entered a submission for unrevealed open GW2 (deadline 2099 -> not yet passed),
         // while GW3 is also open. Reusing those codes in GW3 must still be blocked without echoing codes.
         store.append('Cup', [
             ['PENDING', '2026-01-05T10:00:00Z', 'ann', 'premierLeague', '2', 'league', '1', '104', 'FALSE', ''],
