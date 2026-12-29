@@ -212,7 +212,7 @@ export function CupPage() {
                 title="Cup"
                 subTitle={subTitle}
                 actions={
-                    <>
+                    <div className={styles.headerActions}>
                         <SelectUser
                             users={data.userTeams}
                             selectedUser={data.selectedUserId}
@@ -222,7 +222,7 @@ export function CupPage() {
                         <Link to={`/cup/submit?gameweek=${data.selectedGameweek}`} className={styles.submitLink}>
                             Submit my team
                         </Link>
-                    </>
+                    </div>
                 }
             />
 

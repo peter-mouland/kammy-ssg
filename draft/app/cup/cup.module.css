@@ -6,6 +6,15 @@
     padding: var(--spacing-4);
 }
 
+.headerActions {
+    /* Span PageHeader's shared two-column .pageActions grid so controls wrap cleanly on narrow viewports. */
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-3);
+}
+
 .selector {
     display: flex;
     align-items: center;
