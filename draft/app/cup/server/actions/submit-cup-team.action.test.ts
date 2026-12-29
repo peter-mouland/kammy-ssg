@@ -443,4 +443,42 @@ describe('handleCupSubmission — projected transfers', () => {
         expect(cupRows[1]?.[7]).toBe('101,102,103,104');
         expect(cupRows[2]?.[7]).toBe('104,103,102,101');
     });
+
+    it('does not echo player codes from an unrevealed round in reuse validation errors or on wrong-count probes', async () => {
+        await seedEventsAndPlayers();
+        await seedGw2Squad();
+        // Admin pre-entered a submission for future open GW4 (deadline 2099 -> not yet passed),
+        // while GW3 is also open. Reusing those codes in GW3 must still be blocked without echoing codes.
+        store.append('Cup', [
+            ['PENDING', '2026-01-05T10:00:00Z', 'ann', 'premierLeague', '2', 'league', '1', '104', 'FALSE', ''],
+        ]);
+        // Override GW2 to still be unrevealed (future deadline) alongside open GW3.
+        dataCache.clear();
+        await dataCache.get(CACHE_KEYS.FPL.EVENTS, async () => [
+            gameweek(1, CLOSED),
+            gameweek(2, OPEN),
+            gameweek(3, OPEN),
+            gameweek(4, OPEN),
+        ]);
+        await dataCache.get(CACHE_KEYS.FPL.PLAYERS, async () => [
+            { id: 101, code: 101, web_name: 'Keeper', team_code: 101, draft: { position: 'gk', isHidden: false } },
+            { id: 102, code: 102, web_name: 'Back', team_code: 102, draft: { position: 'cb', isHidden: false } },
+            { id: 103, code: 103, web_name: 'Fullback', team_code: 103, draft: { position: 'fb', isHidden: false } },
+            { id: 104, code: 104, web_name: 'MidOut', team_code: 104, draft: { position: 'mid', isHidden: false } },
+            { id: 205, code: 205, web_name: 'MidIn', team_code: 205, draft: { position: 'mid', isHidden: false } },
+        ]);
+
+        // Wrong-count probe (5 players) must not even mention unrevealed stage reuse.
+        const probe = await submit({ players: [101, 102, 103, 104, 205] });
+        expect(probe.success).toBe(false);
+        expect(probe.error).toMatch(/select exactly 4/i);
+        expect(probe.error).not.toMatch(/already used/i);
+        expect(probe.error).not.toContain('104');
+
+        // Exact-count submit reusing unrevealed GW2 player is blocked with a generic message (no code echoed).
+        const reusedUnrevealed = await submit({ players: [101, 102, 103, 104] });
+        expect(reusedUnrevealed.success).toBe(false);
+        expect(reusedUnrevealed.error).toMatch(/already used in another round of this stage/i);
+        expect(reusedUnrevealed.error).not.toContain('104');
+    });
 });

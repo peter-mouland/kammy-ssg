@@ -100,6 +100,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
             hasExistingSubmission: false,
             usedPlayersByGameweek: {},
             submissionOpen: false,
+            deadlinePassed: false,
             deadline: String(selectionGameweek.fplEvent.deadline_time),
             selectedGameweek: selectionGameweek.fplEvent.id,
             gameweekOptions: [],

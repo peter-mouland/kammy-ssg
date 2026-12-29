@@ -6,7 +6,7 @@ import { readDivisions } from '../../../_shared/lib/sheets/divisions';
 import { readUserTeams } from '../../../_shared/lib/sheets/user-teams';
 import type { DivisionId } from '../../../_shared/types/league-types';
 import { getRoundForGameweek } from '../../lib/cup-config';
-import { isSubmissionOpen } from '../../lib/cup-deadlines';
+import { isDeadlinePassed, isSubmissionOpen } from '../../lib/cup-deadlines';
 import { CUP_STAGES, isKnockoutStage } from '../../lib/cup-rules';
 import { buildCupCatalogPlayers } from '../../lib/cup-squad';
 import { findUsedPlayers, formatOutOfSquadReason, validateCupSubmission } from '../../lib/cup-submission';
@@ -98,8 +98,20 @@ export async function handleCupSubmission(input: {
     const catalogCodes = catalogPlayers.length > 0 ? catalogPlayers.map((player) => player.code) : undefined;
 
     // The ban works in both directions: a leg-1 submission made after leg 2 must
-    // respect leg 2's players just as much as the reverse.
-    const usedPlayers = findUsedPlayers(submissions, manager, cupConfig, round);
+    // respect leg 2's players just as much as the reverse. Split revealed (deadline
+    // passed) from unrevealed stage submissions so validation errors never echo
+    // player codes from a round whose picks are still hidden.
+    const eventByGameweek = new Map(events.map((event) => [event.fplEvent.id, event]));
+    const revealedSubmissions = submissions.filter((submission) => {
+        const otherEvent = eventByGameweek.get(submission.gameweek);
+        return otherEvent !== undefined && isDeadlinePassed(otherEvent);
+    });
+    const unrevealedSubmissions = submissions.filter((submission) => {
+        const otherEvent = eventByGameweek.get(submission.gameweek);
+        return otherEvent === undefined || !isDeadlinePassed(otherEvent);
+    });
+    const usedPlayers = findUsedPlayers(revealedSubmissions, manager, cupConfig, round);
+    const hiddenUsedPlayers = findUsedPlayers(unrevealedSubmissions, manager, cupConfig, round);
 
     const validation = validateCupSubmission({
         players,
@@ -107,6 +119,7 @@ export async function handleCupSubmission(input: {
         squadCodes,
         catalogCodes,
         usedPlayers,
+        hiddenUsedPlayers,
     });
     if (!validation.valid) {
         return { success: false, error: validation.errors.join(' ') };
