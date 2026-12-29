@@ -284,12 +284,15 @@ describe('CupSubmitPage', () => {
         expect(screen.getByText('Done')).toBeDefined();
         expect(screen.getByText('GW2')).toBeDefined();
         expect(screen.getByText('GW3')).toBeDefined();
-        // Per-player fixtures: completed tooltip, double gameweek (2 matches in GW2), blank GW3
+        // Per-player fixtures: uppercase club codes with compact (H)/(A) venue tags, completed tooltip, DGW, blank GW3
         expect(screen.getByTitle('GW1: CHE at home, difficulty 3 (completed)')).toBeDefined();
-        expect(screen.getByText('ars')).toBeDefined();
+        expect(screen.getByText('CHE(H)')).toBeDefined();
+        expect(screen.getByText('ARS(A)')).toBeDefined();
         expect(screen.getByTitle('GW2: EVE at home, difficulty 2')).toBeDefined();
+        expect(screen.getByText('EVE(H)')).toBeDefined();
         expect(screen.getByTitle('No game in GW3')).toBeDefined();
         expect(screen.getByTitle('GW2: LIV at home, difficulty 4')).toBeDefined();
+        expect(screen.getByText('NFO(A)')).toBeDefined();
         // Used in earlier gameweek lock badge AND row is disabled
         expect(screen.getByText('Used GW1')).toBeDefined();
         expect((screen.getByRole('button', { name: /Salah/ }) as HTMLButtonElement).disabled).toBe(true);
