@@ -73,26 +73,33 @@ export function getCupSquad(roster: TeamRoster, pendingPlayerCodes: Set<number> 
     return squad;
 }
 
+const VALID_POSITIONS = new Set<CustomPosition>(['gk', 'cb', 'fb', 'mid', 'wa', 'ca']);
+
 export type CupCatalogSourcePlayer = Partial<Pick<EnhancedPlayerData, 'code' | 'web_name' | 'team_code'>> & {
-    draft?: Partial<Pick<NonNullable<EnhancedPlayerData['draft']>, 'position' | 'isHidden'>>;
+    draft?: {
+        position?: string;
+        isHidden?: boolean;
+    };
 };
 
 /**
  * Build the searchable league-wide player catalog for the /cup/submit fallback
  * and server validation — single source of truth so picker and submit agree on
- * which player codes are valid. Excludes hidden players and FPL entries without
- * an assigned league position.
+ * which player codes are valid. Normalises uppercase sheet/Firestore positions
+ * (e.g. "WA" -> "wa") at the boundary and excludes hidden/unpositioned players.
  */
 export function buildCupCatalogPlayers(
     fplPlayersByCode: Record<number, CupCatalogSourcePlayer>,
-    teams: FplTeam[] = [],
+    teams: Pick<FplTeam, 'code' | 'short_name'>[] = [],
 ): CupCatalogPlayer[] {
     const teamShortNameByCode = new Map(teams.map((team) => [team.code, team.short_name]));
     const catalog: CupCatalogPlayer[] = [];
 
     for (const player of Object.values(fplPlayersByCode)) {
-        const position = player.draft?.position;
-        if (!player.code || !player.web_name || !position || player.draft?.isHidden) continue;
+        const rawPosition = player.draft?.position?.trim().toLowerCase();
+        if (!player.code || !player.web_name || !rawPosition || player.draft?.isHidden) continue;
+        if (!VALID_POSITIONS.has(rawPosition as CustomPosition)) continue;
+        const position = rawPosition as CustomPosition;
         const teamCode = player.team_code ?? 0;
         catalog.push({
             code: player.code,

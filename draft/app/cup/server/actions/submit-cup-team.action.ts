@@ -128,10 +128,14 @@ export async function handleCupSubmission(input: {
     };
 
     await addCupSubmission(submission);
+    const outOfSquadCount = validation.outOfSquadPlayers.length;
     return {
         success: true,
-        message: adminReason
-            ? 'Cup team submitted (flagged for admin review — includes players outside your loaded squad).'
-            : 'Cup team submitted.',
+        message:
+            outOfSquadCount > 0
+                ? `Cup team submitted (flagged for admin review — includes ${
+                      outOfSquadCount === 1 ? 'a player' : `${outOfSquadCount} players`
+                  } outside your loaded squad).`
+                : 'Cup team submitted.',
     };
 }
