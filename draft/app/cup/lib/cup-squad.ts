@@ -13,6 +13,8 @@ export interface CupSquadPlayer {
     isSub: boolean;
     /** True when this player is only in the squad via an as-yet-unconfirmed (pending) transfer, trade or returning loan. */
     isPending: boolean;
+    /** Name of the player leaving the squad for this pending incoming player, when one can be matched. */
+    replacingPlayerName?: string;
     /** FPL club code, used to look up stage fixtures. */
     teamCode?: number;
     /** Club short code (e.g. "ARS"), resolved from FPL teams for display. */
@@ -45,14 +47,17 @@ const SELECTABLE_SLOTS: PositionSlotKey[] = [
     'sub_0',
 ];
 
-/**
- * Build the list of players a manager can pick from, based on their roster.
- * `pendingPlayerCodes` are players who are only present via a pending transfer,
- * trade, or returning loan — they are shown (so the manager sees their likely team)
- * but flagged as pending so the UI can signal that the pick may still change.
- */
-export function getCupSquad(roster: TeamRoster, pendingPlayerCodes: Set<number> = new Set()): CupSquadPlayer[] {
-    const squad: CupSquadPlayer[] = [];
+interface SelectableSlotEntry {
+    slotKey: PositionSlotKey;
+    code: number;
+    name: string;
+    position: CustomPosition;
+    isSub: boolean;
+}
+
+/** Single source of truth for selectable roster slots (excludes `on_loan_0` and `onLoanTo` players). */
+function getSelectableSlotEntries(roster: TeamRoster): SelectableSlotEntry[] {
+    const entries: SelectableSlotEntry[] = [];
 
     for (const slotKey of SELECTABLE_SLOTS) {
         const slot = roster[slotKey];
@@ -61,16 +66,32 @@ export function getCupSquad(roster: TeamRoster, pendingPlayerCodes: Set<number> 
         // A player currently loaned out to another manager is not selectable.
         if (slot.player.onLoanTo) continue;
 
-        squad.push({
+        entries.push({
+            slotKey,
             code: slot.player.playerCode,
             name: slot.player.playerName,
             position: slot.player.playerPosition,
             isSub: slot.player.isSub,
-            isPending: pendingPlayerCodes.has(slot.player.playerCode),
         });
     }
 
-    return squad;
+    return entries;
+}
+
+/**
+ * Build the list of players a manager can pick from, based on their roster.
+ * `pendingPlayerCodes` are players who are only present via a pending transfer,
+ * trade, or returning loan — they are shown (so the manager sees their likely team)
+ * but flagged as pending so the UI can signal that the pick may still change.
+ */
+export function getCupSquad(roster: TeamRoster, pendingPlayerCodes: Set<number> = new Set()): CupSquadPlayer[] {
+    return getSelectableSlotEntries(roster).map((entry) => ({
+        code: entry.code,
+        name: entry.name,
+        position: entry.position,
+        isSub: entry.isSub,
+        isPending: pendingPlayerCodes.has(entry.code),
+    }));
 }
 
 const VALID_POSITIONS = new Set<CustomPosition>(['gk', 'cb', 'fb', 'mid', 'wa', 'ca']);
@@ -116,28 +137,64 @@ export function buildCupCatalogPlayers(
 /**
  * Compare a manager's committed base roster against their transfer-projected roster.
  *
- * Uses `getCupSquad` on both sides so `on_loan_0` and `onLoanTo` exclusions stay in
- * one place. `pendingPlayerCodes` lists players newly available via pending transfers,
- * trades, or returning loans; `hasChanges` is true whenever any player entered or left
- * the selectable squad (including a loan-out that only removes a player).
+ * Uses `getSelectableSlotEntries` on both sides so `on_loan_0` and `onLoanTo`
+ * exclusions stay in one place. `pendingPlayerCodes` lists players newly available
+ * via pending transfers, trades, or returning loans; `replacingPlayerNameByCode`
+ * pairs each incoming player with the leaving player they replaced (matching exact
+ * slot first, then same position for promoted-sub shuffles, then any remaining
+ * outgoing player for cross-position sub swaps); `hasChanges` is true whenever any
+ * player entered or left the selectable squad.
  */
 export function diffProjectedSquad(
     baseRoster: TeamRoster,
     projectedRoster: TeamRoster,
-): { pendingPlayerCodes: Set<number>; hasChanges: boolean } {
-    const baseCodes = new Set(getCupSquad(baseRoster).map((player) => player.code));
-    const projectedCodes = new Set(getCupSquad(projectedRoster).map((player) => player.code));
-    const pendingPlayerCodes = new Set<number>();
+): { pendingPlayerCodes: Set<number>; replacingPlayerNameByCode: Map<number, string>; hasChanges: boolean } {
+    const baseEntries = getSelectableSlotEntries(baseRoster);
+    const projectedEntries = getSelectableSlotEntries(projectedRoster);
 
-    for (const code of projectedCodes) {
-        if (!baseCodes.has(code)) {
-            pendingPlayerCodes.add(code);
+    const baseCodes = new Set(baseEntries.map((entry) => entry.code));
+    const projectedCodes = new Set(projectedEntries.map((entry) => entry.code));
+
+    const incoming = projectedEntries.filter((entry) => !baseCodes.has(entry.code));
+    const outgoing = baseEntries.filter((entry) => !projectedCodes.has(entry.code));
+    const pendingPlayerCodes = new Set(incoming.map((entry) => entry.code));
+
+    const replacingPlayerNameByCode = new Map<number, string>();
+    const outgoingBySlot = new Map(outgoing.map((entry) => [entry.slotKey, entry]));
+    const claimedOutgoing = new Set<number>();
+
+    // Pass 1: exact slot match (direct transfer, sub swap, trade or loan swap).
+    for (const entry of incoming) {
+        const match = outgoingBySlot.get(entry.slotKey);
+        if (match && !claimedOutgoing.has(match.code)) {
+            replacingPlayerNameByCode.set(entry.code, match.name);
+            claimedOutgoing.add(match.code);
         }
     }
 
-    const hasRemoved = [...baseCodes].some((code) => !projectedCodes.has(code));
+    // Pass 2: same-position match (e.g. sub promoted to starter, new signing placed in sub_0).
+    for (const entry of incoming) {
+        if (replacingPlayerNameByCode.has(entry.code)) continue;
+        const match = outgoing.find((out) => !claimedOutgoing.has(out.code) && out.position === entry.position);
+        if (match) {
+            replacingPlayerNameByCode.set(entry.code, match.name);
+            claimedOutgoing.add(match.code);
+        }
+    }
+
+    // Pass 3: remaining unmatched outgoing player (e.g. cross-position sub_0 swap).
+    for (const entry of incoming) {
+        if (replacingPlayerNameByCode.has(entry.code)) continue;
+        const match = outgoing.find((out) => !claimedOutgoing.has(out.code));
+        if (match) {
+            replacingPlayerNameByCode.set(entry.code, match.name);
+            claimedOutgoing.add(match.code);
+        }
+    }
+
     return {
         pendingPlayerCodes,
-        hasChanges: pendingPlayerCodes.size > 0 || hasRemoved,
+        replacingPlayerNameByCode,
+        hasChanges: incoming.length > 0 || outgoing.length > 0,
     };
 }

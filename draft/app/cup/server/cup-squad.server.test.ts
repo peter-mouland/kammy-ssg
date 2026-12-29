@@ -136,7 +136,9 @@ describe('getProjectedCupSquad', () => {
         expect(result?.squadGameweek).toBe(2);
         expect(result?.squad.map((p) => p.code)).toEqual([101, 102, 103, 205]);
         expect(result?.squad.find((p) => p.code === 205)?.isPending).toBe(true);
+        expect(result?.squad.find((p) => p.code === 205)?.replacingPlayerName).toBe('MidOut');
         expect(result?.squad.find((p) => p.code === 101)?.isPending).toBe(false);
+        expect(result?.squad.find((p) => p.code === 101)?.replacingPlayerName).toBeUndefined();
     });
 
     it('projects current open-gameweek transfers when viewing a future cup round', async () => {

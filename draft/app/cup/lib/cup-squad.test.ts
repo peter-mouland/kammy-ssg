@@ -61,14 +61,72 @@ describe('diffProjectedSquad', () => {
         expect(diff.hasChanges).toBe(false);
     });
 
-    it('marks an incoming transfer player as pending and flags hasChanges', () => {
+    it('marks an incoming transfer player as pending, tracks the leaving player, and flags hasChanges', () => {
         const base = makeStandardRoster();
         const projected = makeStandardRoster();
+        const leavingName = base.mid_0.player.playerName;
         projected.mid_0.player = { ...projected.mid_0.player, playerCode: 999, playerName: 'New Mid' };
 
         const diff = diffProjectedSquad(base, projected);
         expect([...diff.pendingPlayerCodes]).toEqual([999]);
+        expect(diff.replacingPlayerNameByCode.get(999)).toBe(leavingName);
         expect(diff.hasChanges).toBe(true);
+    });
+
+    it('matches a pending incoming player to a leaving player even when slots shift via a sub promotion', () => {
+        const base = makeStandardRoster();
+        const projected = makeStandardRoster();
+        // Promote sub_0 (ca) into ca_0, drop original ca_0, and sign a new ca into sub_0.
+        const leavingName = base.ca_0.player.playerName;
+        projected.ca_0.player = { ...base.sub_0.player, isSub: false };
+        projected.sub_0.player = {
+            ...projected.sub_0.player,
+            playerCode: 998,
+            playerName: 'New Striker',
+            playerPosition: 'ca',
+            isSub: true,
+        };
+
+        const diff = diffProjectedSquad(base, projected);
+        expect([...diff.pendingPlayerCodes]).toEqual([998]);
+        expect(diff.replacingPlayerNameByCode.get(998)).toBe(leavingName);
+    });
+
+    it('matches a cross-position sub transfer when only one player leaves and one enters', () => {
+        const base = makeStandardRoster();
+        const projected = makeStandardRoster();
+        // Promote sub_0 (ca) into ca_0, drop original ca_0, and sign a mid into sub_0.
+        const leavingName = base.ca_0.player.playerName;
+        projected.ca_0.player = { ...base.sub_0.player, isSub: false };
+        projected.sub_0.player = {
+            ...projected.sub_0.player,
+            playerCode: 997,
+            playerName: 'New Sub Mid',
+            playerPosition: 'mid',
+            isSub: true,
+        };
+
+        const diff = diffProjectedSquad(base, projected);
+        expect([...diff.pendingPlayerCodes]).toEqual([997]);
+        expect(diff.replacingPlayerNameByCode.get(997)).toBe(leavingName);
+    });
+
+    it('leaves replacingPlayerNameByCode empty when an incoming player fills an empty slot with nobody leaving', () => {
+        const base = makeStandardRoster();
+        const projected = makeStandardRoster();
+        base.mid_0.player = { ...base.mid_0.player, onLoanTo: 'bob' };
+        projected.mid_0.player = {
+            ...projected.mid_0.player,
+            playerCode: 996,
+            playerName: 'Loan Returnee',
+            playerPosition: 'mid',
+            isSub: false,
+            onLoanTo: null,
+        };
+
+        const diff = diffProjectedSquad(base, projected);
+        expect([...diff.pendingPlayerCodes]).toEqual([996]);
+        expect(diff.replacingPlayerNameByCode.get(996)).toBeUndefined();
     });
 
     it('flags hasChanges when a player is loaned out even without an incoming player', () => {
@@ -78,6 +136,7 @@ describe('diffProjectedSquad', () => {
 
         const diff = diffProjectedSquad(base, projected);
         expect(diff.pendingPlayerCodes.size).toBe(0);
+        expect(diff.replacingPlayerNameByCode.size).toBe(0);
         expect(diff.hasChanges).toBe(true);
     });
 });

@@ -45,6 +45,7 @@ interface PickerRowPlayer {
     teamCode?: number;
     clubShortName?: string;
     isPending: boolean;
+    replacingPlayerName?: string;
     inSquad: boolean;
 }
 
@@ -56,6 +57,7 @@ function toSquadRow(player: CupSquadPlayer): PickerRowPlayer {
         teamCode: player.teamCode,
         clubShortName: player.clubShortName,
         isPending: player.isPending,
+        replacingPlayerName: player.replacingPlayerName,
         inSquad: true,
     };
 }
@@ -69,6 +71,7 @@ function toCatalogRow(player: CupCatalogPlayer, squadByCode: Map<number, CupSqua
         teamCode: player.teamCode,
         clubShortName: player.clubShortName || undefined,
         isPending: squadMatch?.isPending ?? false,
+        replacingPlayerName: squadMatch?.replacingPlayerName,
         inSquad: squadMatch !== undefined,
     };
 }
@@ -236,7 +239,13 @@ function CupSubmitPicker({
                                             {!player.inSquad && isChecked && (
                                                 <span className={styles.outOfSquadBadge}>not in squad</span>
                                             )}
-                                            {player.isPending && <span className={styles.pendingBadge}>pending</span>}
+                                            {player.isPending && (
+                                                <span className={styles.pendingBadge}>
+                                                    {player.replacingPlayerName
+                                                        ? `pending · replaces ${player.replacingPlayerName}`
+                                                        : 'pending'}
+                                                </span>
+                                            )}
                                             {usedInGw !== undefined && (
                                                 <span className={styles.usedBadge}>{`Used GW${usedInGw}`}</span>
                                             )}

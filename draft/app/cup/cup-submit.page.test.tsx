@@ -173,7 +173,7 @@ describe('CupSubmitPage', () => {
         });
     });
 
-    it('displays projected squad notice and pending badge when pending transfers are included', async () => {
+    it('displays projected squad notice and pending badge (with leaving player name when replacing someone)', async () => {
         const Stub = createRoutesStub([
             {
                 path: '/cup/submit',
@@ -185,7 +185,15 @@ describe('CupSubmitPage', () => {
                         usedPlayersByGameweek: {},
                         squad: [
                             { code: 101, name: 'Salah', position: 'wa', isSub: false, isPending: false },
-                            { code: 205, name: 'Palmer', position: 'wa', isSub: false, isPending: true },
+                            {
+                                code: 205,
+                                name: 'Palmer',
+                                position: 'wa',
+                                isSub: false,
+                                isPending: true,
+                                replacingPlayerName: 'Watkins',
+                            },
+                            { code: 206, name: 'Returnee', position: 'mid', isSub: false, isPending: true },
                         ],
                     }),
                 Component: CupSubmitPage,
@@ -197,6 +205,7 @@ describe('CupSubmitPage', () => {
         await waitFor(() => {
             expect(screen.getByText(/projected squad including pending transfers/i)).toBeDefined();
         });
+        expect(screen.getByText('pending · replaces Watkins')).toBeDefined();
         expect(screen.getByText('pending')).toBeDefined();
     });
 
