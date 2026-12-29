@@ -216,16 +216,16 @@ describe('each player row', () => {
         return row;
     };
 
-    it('shows the next three gameweeks, home in capitals and away in lower case, with a blank marked as no game', async () => {
+    it('shows the next three gameweeks in uppercase with compact (H)/(A) venue tags, and a blank marked as no game', async () => {
         renderSelector();
         const row = await rowFor('Saliba');
 
-        expect(within(row).getByText('LIV')).toBeDefined();
+        expect(within(row).getByText('LIV(H)')).toBeDefined();
         expect(within(row).getByTitle('No game in GW22')).toBeDefined();
-        expect(within(row).getByText('mci')).toBeDefined();
+        expect(within(row).getByText('MCI(A)')).toBeDefined();
     });
 
-    it('spells the venue out for anyone not reading the case', async () => {
+    it('spells the venue and difficulty out in the tooltip', async () => {
         renderSelector();
         const row = await rowFor('Saliba');
 
@@ -237,7 +237,7 @@ describe('each player row', () => {
         renderSelector({ upcomingFixturesByTeamCode: {} });
         const row = await rowFor('Saliba');
 
-        expect(within(row).queryByText('LIV')).toBeNull();
+        expect(within(row).queryByText('LIV(H)')).toBeNull();
         expect(within(row).getByText('–')).toBeDefined();
     });
 
