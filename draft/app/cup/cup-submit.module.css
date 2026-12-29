@@ -178,6 +178,119 @@
     color: var(--color-gray-900);
 }
 
+.outOfSquadChip {
+    border-color: var(--color-warning-border);
+    background-color: var(--color-warning-light);
+}
+
+.warningNotice {
+    margin: 0;
+    padding: var(--spacing-2) var(--spacing-3);
+    border: 1px solid var(--color-warning-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-warning-light);
+    color: var(--color-warning-text);
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+}
+
+.tabs {
+    display: flex;
+    gap: var(--spacing-2);
+    margin-bottom: var(--spacing-3);
+    border-bottom: 1px solid var(--color-gray-200);
+}
+
+.tab {
+    padding: var(--spacing-2) var(--spacing-3);
+    border: none;
+    border-bottom: 2px solid transparent;
+    background-color: transparent;
+    color: var(--color-gray-600);
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+    transition:
+        color var(--transition-fast),
+        border-color var(--transition-fast);
+}
+
+.tab:hover {
+    color: var(--color-gray-900);
+}
+
+.activeTab {
+    border-bottom-color: var(--color-primary);
+    color: var(--color-primary-hover);
+    font-weight: var(--font-weight-semibold);
+}
+
+.catalogControls {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-2);
+    margin-bottom: var(--spacing-3);
+}
+
+.catalogHint {
+    margin: 0;
+    font-size: var(--font-xs);
+    color: var(--color-gray-600);
+}
+
+.filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+}
+
+.searchInput {
+    flex: 1 1 12rem;
+    padding: var(--spacing-2);
+    border: 1px solid var(--color-gray-300);
+    border-radius: var(--radius-sm);
+    font-size: var(--font-sm);
+    background-color: var(--color-white);
+    color: var(--color-gray-900);
+}
+
+.inSquadBadge {
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-success-text);
+}
+
+.outOfSquadBadge {
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-warning-text);
+}
+
+.catalogFooter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+    margin-bottom: var(--spacing-4);
+}
+
+.showAllButton {
+    padding: var(--spacing-1) var(--spacing-3);
+    border: 1px solid var(--color-gray-300);
+    border-radius: var(--radius-md);
+    background-color: var(--color-white);
+    color: var(--color-gray-700);
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+    transition: background-color var(--transition-fast);
+}
+
+.showAllButton:hover {
+    background-color: var(--color-gray-50);
+}
+
 .squadTable {
     border: 1px solid var(--color-gray-200);
     border-radius: var(--radius-md);

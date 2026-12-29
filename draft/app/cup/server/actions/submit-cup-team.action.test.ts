@@ -356,7 +356,7 @@ describe('handleCupSubmission — projected transfers', () => {
         } as DivisionTeamsDocument);
     };
 
-    it('accepts an incoming pending transfer player and rejects the player transferred out', async () => {
+    it('accepts an incoming pending transfer cleanly and flags the transferred-out player as out-of-squad', async () => {
         await seedEventsAndPlayers();
         await seedGw2Squad();
         store.append('premierLeague-transfers', [
@@ -365,13 +365,18 @@ describe('handleCupSubmission — projected transfers', () => {
 
         const withIncoming = await submit({ players: [101, 102, 103, 205] });
         expect(withIncoming.success).toBe(true);
+        const cupRowsAfterIncoming = store.values('Cup');
+        expect(cupRowsAfterIncoming[cupRowsAfterIncoming.length - 1]?.[9]).toBe('');
 
+        // Picking 104 via All Players fallback is permitted but flagged in AdminReason for review.
         const withOutgoing = await submit({ players: [101, 102, 103, 104] });
-        expect(withOutgoing.success).toBe(false);
-        expect(withOutgoing.error).toMatch(/not in your squad: 104/i);
+        expect(withOutgoing.success).toBe(true);
+        expect(withOutgoing.message).toMatch(/flagged for admin review/i);
+        const cupRowsAfterOutgoing = store.values('Cup');
+        expect(cupRowsAfterOutgoing[cupRowsAfterOutgoing.length - 1]?.[9]).toBe('Out-of-squad pick: MidOut (104)');
     });
 
-    it('does not apply a REJECTED transfer', async () => {
+    it('does not apply a REJECTED transfer (original squad stays clean, rejected incoming is flagged out-of-squad)', async () => {
         await seedEventsAndPlayers();
         await seedGw2Squad();
         store.append('premierLeague-transfers', [
@@ -379,10 +384,35 @@ describe('handleCupSubmission — projected transfers', () => {
         ]);
 
         const withIncoming = await submit({ players: [101, 102, 103, 205] });
-        expect(withIncoming.success).toBe(false);
-        expect(withIncoming.error).toMatch(/not in your squad: 205/i);
+        expect(withIncoming.success).toBe(true);
+        const rowsAfterIncoming = store.values('Cup');
+        expect(rowsAfterIncoming[rowsAfterIncoming.length - 1]?.[9]).toBe('Out-of-squad pick: MidIn (205)');
 
         const withOriginal = await submit({ players: [101, 102, 103, 104] });
         expect(withOriginal.success).toBe(true);
+        const rowsAfterOriginal = store.values('Cup');
+        expect(rowsAfterOriginal[rowsAfterOriginal.length - 1]?.[9]).toBe('');
+    });
+
+    it('rejects unknown player codes and stage-reused catalog picks, and allows catalog fallback when no squad doc exists', async () => {
+        await seedEventsAndPlayers();
+        store.append('Cup', [
+            ['CONFIRMED', '2020-01-01T10:00:00Z', 'ann', 'premierLeague', '1', 'league', '1', '205', 'FALSE', ''],
+        ]);
+        // No division-teams document seeded at all — manager picks from All Players fallback.
+        const unknown = await submit({ players: [101, 102, 103, 999999] });
+        expect(unknown.success).toBe(false);
+        expect(unknown.error).toMatch(/not found in the player list: 999999/i);
+
+        const reused = await submit({ players: [101, 102, 103, 205] });
+        expect(reused.success).toBe(false);
+        expect(reused.error).toMatch(/already used in this stage: 205/i);
+
+        const fallback = await submit({ players: [101, 102, 103, 104] });
+        expect(fallback.success).toBe(true);
+        const rows = store.values('Cup');
+        expect(rows[rows.length - 1]?.[9]).toBe(
+            'Out-of-squad pick: Keeper (101), Back (102), Fullback (103), MidOut (104)',
+        );
     });
 });

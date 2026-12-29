@@ -7,6 +7,7 @@ import {
     findGroupUsedPlayers,
     findUsedPlayers,
     findUsedPlayersByGameweek,
+    formatOutOfSquadReason,
     latestCountingSubmissions,
     validateCupSubmission,
 } from './cup-submission';
@@ -16,7 +17,7 @@ const SQUAD = [10, 11, 12, 13, 14, 15];
 describe('validateCupSubmission', () => {
     it('accepts a valid selection of the required size', () => {
         const result = validateCupSubmission({ players: [10, 11, 12, 13], playersRequired: 4, squadCodes: SQUAD });
-        expect(result).toEqual({ valid: true, errors: [] });
+        expect(result).toEqual({ valid: true, errors: [], outOfSquadPlayers: [] });
     });
 
     it('rejects the wrong number of players', () => {
@@ -46,6 +47,44 @@ describe('validateCupSubmission', () => {
         });
         expect(result.valid).toBe(false);
         expect(result.errors.some((e) => e.includes('already used in this stage'))).toBe(true);
+    });
+
+    it('allows out-of-squad picks present in catalogCodes and reports them in outOfSquadPlayers', () => {
+        const result = validateCupSubmission({
+            players: [10, 11, 12, 205],
+            playersRequired: 4,
+            squadCodes: SQUAD,
+            catalogCodes: [...SQUAD, 205, 206],
+        });
+        expect(result).toEqual({ valid: true, errors: [], outOfSquadPlayers: [205] });
+    });
+
+    it('rejects unknown player codes outside squadCodes and catalogCodes, and still enforces reuse ban on catalog picks', () => {
+        const unknown = validateCupSubmission({
+            players: [10, 11, 12, 999999],
+            playersRequired: 4,
+            squadCodes: SQUAD,
+            catalogCodes: [...SQUAD, 205],
+        });
+        expect(unknown.valid).toBe(false);
+        expect(unknown.errors.some((e) => e.includes('999999'))).toBe(true);
+
+        const reused = validateCupSubmission({
+            players: [10, 11, 12, 205],
+            playersRequired: 4,
+            squadCodes: SQUAD,
+            catalogCodes: [...SQUAD, 205],
+            usedPlayers: [205],
+        });
+        expect(reused.valid).toBe(false);
+        expect(reused.errors.some((e) => e.includes('205'))).toBe(true);
+    });
+
+    it('formats out-of-squad audit reasons with player names and codes', () => {
+        expect(formatOutOfSquadReason([], new Map())).toBe('');
+        expect(formatOutOfSquadReason([205, 301], new Map([[205, 'Palmer']]))).toBe(
+            'Out-of-squad pick: Palmer (205), 301',
+        );
     });
 });
 

@@ -16,6 +16,7 @@ import {
     type PlayerPointsRow,
     scoreSubmission,
 } from '../lib/cup-scoring';
+import { buildCupCatalogPlayers } from '../lib/cup-squad';
 import { computeLeagueStandings, getQualifiers, type ScoredSubmission } from '../lib/cup-standings';
 import { findCountingSubmission, findUsedPlayersByGameweek, latestCountingSubmissions } from '../lib/cup-submission';
 import { getTeamVisibility } from '../lib/cup-visibility';
@@ -208,8 +209,8 @@ export async function getCupSubmitData(input: {
     fplFixtures?: FplFixtureData[];
     /** Premier League clubs, used for opponent/club short names and team codes. */
     teams?: FplTeam[];
-    /** FPL players keyed by player code, used to resolve each squad player's club. */
-    fplPlayersByCode?: Record<number, Pick<EnhancedPlayerData, 'team_code'>>;
+    /** FPL players keyed by player code, used to resolve squad clubs and build the All Players catalog. */
+    fplPlayersByCode?: Record<number, Partial<EnhancedPlayerData>>;
     /** Rounds outside the config, e.g. a manager's open play-off ties. */
     extraRounds?: CupRound[];
     now?: Date;
@@ -239,6 +240,7 @@ export async function getCupSubmitData(input: {
     const stageGameweeks = round ? buildCupStageGameweeks(round, stageGameweekNumbers, events, now) : [];
     const stageFixturesByTeamCode =
         stageGameweekNumbers.length > 0 ? buildStageFixturesByTeamCode(fplFixtures, teams, stageGameweekNumbers) : {};
+    const allPlayers = buildCupCatalogPlayers(fplPlayersByCode, teams);
 
     const empty: CupSubmitPageData = {
         hasConfig: !!round,
@@ -258,6 +260,7 @@ export async function getCupSubmitData(input: {
         gameweekOptions,
         stageGameweeks,
         stageFixturesByTeamCode,
+        allPlayers,
     };
 
     if (!selectedUser || !round) return empty;

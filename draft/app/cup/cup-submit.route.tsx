@@ -111,6 +111,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
             gameweekOptions: [],
             stageGameweeks: [],
             stageFixturesByTeamCode: {},
+            allPlayers: [],
         });
     }
 }

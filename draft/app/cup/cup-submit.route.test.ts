@@ -207,6 +207,10 @@ describe('/cup/submit loader — projected squad', () => {
         await dataCache.get(CACHE_KEYS.FPL.PLAYERS, async () => [
             makePlayer(101, 'Keeper', 'gk'),
             makePlayer(102, 'Back', 'cb'),
+            {
+                ...makePlayer(999, 'Hidden', 'mid'),
+                draft: { position: 'mid', isHidden: true, isNew: false, pointsTotal: 0 },
+            },
         ]);
 
         const slot = (playerCode: number, playerName: string, playerPosition: string) => ({
@@ -245,6 +249,10 @@ describe('/cup/submit loader — projected squad', () => {
         ]);
         expect(pageData.usedPlayersByGameweek).toEqual({ 101: 1 });
         expect(pageData.squad[0]).toMatchObject({ code: 101, teamCode: 101, clubShortName: 'ARS' });
+        expect(pageData.allPlayers).toEqual([
+            { code: 102, name: 'Back', position: 'cb', teamCode: 102, clubShortName: 'CHE' },
+            { code: 101, name: 'Keeper', position: 'gk', teamCode: 101, clubShortName: 'ARS' },
+        ]);
         expect(pageData.stageFixturesByTeamCode[101]).toEqual([
             { gameweek: 1, fixtures: [{ opponent: 'CHE', isHome: true, difficulty: 3 }] },
             { gameweek: 2, fixtures: [] },

@@ -1,6 +1,8 @@
 /* Location: app/cup/lib/cup-squad.ts */
 
+import type { FplTeam } from '../../_shared/lib/fpl/fpl-types';
 import type { CustomPosition, PositionSlotKey } from '../../_shared/types/league-types';
+import type { EnhancedPlayerData } from '../../_shared/types/player-types';
 import type { TeamRoster } from '../../_shared/types/squad-types';
 
 /** A player a manager can pick for their cup team, drawn from their squad. */
@@ -15,6 +17,15 @@ export interface CupSquadPlayer {
     teamCode?: number;
     /** Club short code (e.g. "ARS"), resolved from FPL teams for display. */
     clubShortName?: string;
+}
+
+/** A league-approved player available in the full-player-list fallback on /cup/submit. */
+export interface CupCatalogPlayer {
+    code: number;
+    name: string;
+    position: CustomPosition;
+    teamCode: number;
+    clubShortName: string;
 }
 
 // Slots that hold a squad player. A player loaned OUT sits in `on_loan_0` and is
@@ -60,6 +71,39 @@ export function getCupSquad(roster: TeamRoster, pendingPlayerCodes: Set<number> 
     }
 
     return squad;
+}
+
+export type CupCatalogSourcePlayer = Partial<Pick<EnhancedPlayerData, 'code' | 'web_name' | 'team_code'>> & {
+    draft?: Partial<Pick<NonNullable<EnhancedPlayerData['draft']>, 'position' | 'isHidden'>>;
+};
+
+/**
+ * Build the searchable league-wide player catalog for the /cup/submit fallback
+ * and server validation — single source of truth so picker and submit agree on
+ * which player codes are valid. Excludes hidden players and FPL entries without
+ * an assigned league position.
+ */
+export function buildCupCatalogPlayers(
+    fplPlayersByCode: Record<number, CupCatalogSourcePlayer>,
+    teams: FplTeam[] = [],
+): CupCatalogPlayer[] {
+    const teamShortNameByCode = new Map(teams.map((team) => [team.code, team.short_name]));
+    const catalog: CupCatalogPlayer[] = [];
+
+    for (const player of Object.values(fplPlayersByCode)) {
+        const position = player.draft?.position;
+        if (!player.code || !player.web_name || !position || player.draft?.isHidden) continue;
+        const teamCode = player.team_code ?? 0;
+        catalog.push({
+            code: player.code,
+            name: player.web_name,
+            position,
+            teamCode,
+            clubShortName: teamShortNameByCode.get(teamCode) ?? '',
+        });
+    }
+
+    return catalog.sort((a, b) => a.name.localeCompare(b.name) || a.code - b.code);
 }
 
 /**

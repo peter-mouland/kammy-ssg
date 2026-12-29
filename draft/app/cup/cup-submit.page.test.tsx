@@ -82,6 +82,7 @@ function makeData(gameweek: number, userId = 'ann', overrides: Partial<CupSubmit
                 { gameweek: 3, fixtures: [{ opponent: 'NFO', isHome: false, difficulty: 2 }] },
             ],
         },
+        allPlayers: [],
         ...overrides,
     };
 }
@@ -199,7 +200,7 @@ describe('CupSubmitPage', () => {
         expect(screen.getByText('pending')).toBeDefined();
     });
 
-    it('drops previously submitted picks removed by a pending transfer so the manager can pick a replacement', async () => {
+    it('drops previously submitted picks removed by a pending transfer when unavailable so the manager can pick a replacement', async () => {
         const Stub = createRoutesStub([
             {
                 path: '/cup/submit',
@@ -207,7 +208,7 @@ describe('CupSubmitPage', () => {
                     makeData(2, 'ann', {
                         squadGameweek: 1,
                         hasPendingTransfers: true,
-                        existingPlayers: [101, 102, 103, 104], // 104 was transferred out for 205
+                        existingPlayers: [101, 102, 103, 104], // 104 is no longer in squad or catalog
                         usedPlayersByGameweek: {},
                         squad: [
                             { code: 101, name: 'Salah', position: 'wa', isSub: false, isPending: false },
@@ -225,7 +226,7 @@ describe('CupSubmitPage', () => {
         await waitFor(() => {
             expect(screen.getByText('Selected 3 / 4')).toBeDefined();
         });
-        expect(screen.getByText(/1 previously submitted player is no longer in your projected squad/i)).toBeDefined();
+        expect(screen.getByText(/1 previously submitted player is no longer available/i)).toBeDefined();
         expect((screen.getByRole('button', { name: 'Submit team' }) as HTMLButtonElement).disabled).toBe(true);
 
         fireEvent.click(screen.getByRole('button', { name: /Palmer/ }));
@@ -286,7 +287,7 @@ describe('CupSubmitPage', () => {
         expect(screen.getByText('Selected 0 / 4')).toBeDefined();
     });
 
-    it('hides tray removal buttons and disables rows on a closed round, and hides the tray when squad is empty', async () => {
+    it('hides tray removal buttons and disables rows on a closed round, and hides the tray when squad and catalog are empty', async () => {
         const ClosedStub = createRoutesStub([
             {
                 path: '/cup/submit',
@@ -306,7 +307,8 @@ describe('CupSubmitPage', () => {
         const EmptyStub = createRoutesStub([
             {
                 path: '/cup/submit',
-                loader: () => makeData(1, 'ann', { squad: [], existingPlayers: [], usedPlayersByGameweek: {} }),
+                loader: () =>
+                    makeData(1, 'ann', { squad: [], allPlayers: [], existingPlayers: [], usedPlayersByGameweek: {} }),
                 Component: CupSubmitPage,
             },
         ]);
@@ -315,5 +317,74 @@ describe('CupSubmitPage', () => {
             expect(screen.getByText(/no squad is available for your division yet/i)).toBeDefined();
         });
         expect(screen.queryByRole('button', { name: 'Submit team' })).toBeNull();
+    });
+
+    it('lets managers search and filter All Players, pick an out-of-squad player with amber warning, and defaults to All Players when squad is empty', async () => {
+        const catalog = [
+            { code: 101, name: 'Salah', position: 'wa' as const, teamCode: 14, clubShortName: 'LIV' },
+            { code: 102, name: 'Saka', position: 'wa' as const, teamCode: 3, clubShortName: 'ARS' },
+            { code: 205, name: 'Palmer', position: 'wa' as const, teamCode: 8, clubShortName: 'CHE' },
+            { code: 301, name: 'Raya', position: 'gk' as const, teamCode: 3, clubShortName: 'ARS' },
+        ];
+
+        const Stub = createRoutesStub([
+            {
+                path: '/cup/submit',
+                loader: () =>
+                    makeData(2, 'ann', {
+                        existingPlayers: [],
+                        usedPlayersByGameweek: { 101: 1 },
+                        allPlayers: catalog,
+                    }),
+                Component: CupSubmitPage,
+            },
+        ]);
+
+        const { unmount } = render(<Stub initialEntries={['/cup/submit?gameweek=2']} />);
+        await waitFor(() => {
+            expect(screen.getByRole('tab', { name: 'All Players (4)' })).toBeDefined();
+        });
+
+        fireEvent.click(screen.getByRole('tab', { name: 'All Players (4)' }));
+        expect(screen.getAllByText('in squad')).toHaveLength(2);
+        // Used GW1 player remains disabled in All Players tab
+        expect((screen.getByRole('button', { name: /Salah/ }) as HTMLButtonElement).disabled).toBe(true);
+
+        // Filter by club ARS + position GK -> only Raya matches
+        fireEvent.change(screen.getByLabelText('Filter by club'), { target: { value: 'ARS' } });
+        fireEvent.change(screen.getByLabelText('Filter by position'), { target: { value: 'gk' } });
+        expect(screen.getByRole('button', { name: /Raya/ })).toBeDefined();
+        expect(screen.queryByRole('button', { name: /Palmer/ })).toBeNull();
+
+        // Clear filters and search for Palmer, then pick Palmer (out of squad)
+        fireEvent.change(screen.getByLabelText('Filter by club'), { target: { value: '' } });
+        fireEvent.change(screen.getByLabelText('Filter by position'), { target: { value: '' } });
+        fireEvent.change(screen.getByLabelText('Search players'), { target: { value: 'palm' } });
+        fireEvent.click(screen.getByRole('button', { name: /Palmer/ }));
+
+        expect(screen.getByText('Selected 1 / 4')).toBeDefined();
+        expect(screen.getByText(/1 selected player is not in your loaded squad/i)).toBeDefined();
+        expect(screen.getAllByText('not in squad').length).toBeGreaterThanOrEqual(1);
+        unmount();
+
+        // When squad is empty but catalog exists, defaults straight to All Players tab.
+        const FallbackStub = createRoutesStub([
+            {
+                path: '/cup/submit',
+                loader: () =>
+                    makeData(2, 'ann', {
+                        squad: [],
+                        existingPlayers: [],
+                        usedPlayersByGameweek: {},
+                        allPlayers: catalog,
+                    }),
+                Component: CupSubmitPage,
+            },
+        ]);
+        render(<FallbackStub initialEntries={['/cup/submit?gameweek=2']} />);
+        await waitFor(() => {
+            expect(screen.getByRole('tab', { name: 'All Players (4)' }).getAttribute('aria-selected')).toBe('true');
+        });
+        expect(screen.getByRole('button', { name: /Palmer/ })).toBeDefined();
     });
 });
