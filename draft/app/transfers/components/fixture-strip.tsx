@@ -16,11 +16,11 @@ interface FixtureStripProps {
 }
 
 /**
- * The opponent, with the venue in the case: "ARS" at home, "ars" away. FPL's own fixture
- * convention, and it keeps three chips narrow enough to fit a phone.
+ * Always uppercase club code with compact Home/Away tag: "ARS(H)" at home, "ARS(A)" away.
+ * Matches CupStageFixtureStrip while keeping three chips narrow enough to fit a phone.
  */
 export function formatFixture(fixture: UpcomingFixture): string {
-    return fixture.isHome ? fixture.opponent.toUpperCase() : fixture.opponent.toLowerCase();
+    return `${fixture.opponent.toUpperCase()}(${fixture.isHome ? 'H' : 'A'})`;
 }
 
 /** The same match spelled out, for the tooltip: "GW21: ARS at home, difficulty 4". */

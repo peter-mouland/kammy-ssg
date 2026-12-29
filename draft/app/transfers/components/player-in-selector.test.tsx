@@ -126,20 +126,21 @@ describe('the player list', () => {
         expect(headerNames().slice(0, 4)).toEqual(['Player', 'Pts', 'Next 3', 'Min']);
     });
 
-    it("shows each candidate's club fixtures, home in capitals and away in lower case", async () => {
+    it("shows each candidate's club fixtures in uppercase with compact (H)/(A) venue tags", async () => {
         renderPlayerList();
         const row = await rowFor('Saka');
 
+        expect(within(row).getByText('LIV(H)')).toBeDefined();
         expect(within(row).getByTitle('GW21: LIV at home, difficulty 4')).toBeDefined();
         expect(within(row).getByTitle('No game in GW22')).toBeDefined();
-        expect(within(row).getByText('mci')).toBeDefined();
+        expect(within(row).getByText('MCI(A)')).toBeDefined();
     });
 
     it('shows a dash when the fixtures could not be loaded', async () => {
         renderPlayerList({ upcomingFixturesByTeamCode: {} });
         const row = await rowFor('Saka');
 
-        expect(within(row).queryByText('LIV')).toBeNull();
+        expect(within(row).queryByText('LIV(H)')).toBeNull();
         expect(within(row).getAllByText('–').length).toBeGreaterThan(0);
     });
 

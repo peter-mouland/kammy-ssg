@@ -4,7 +4,7 @@
     display: grid;
 
     /* 3 is UPCOMING_GAMEWEEK_COUNT. CSS can't read it without an inline style, which is banned. */
-    grid-template-columns: repeat(3, minmax(2.5rem, 1fr));
+    grid-template-columns: repeat(3, minmax(3rem, 1fr));
     gap: var(--spacing-1);
 }
 
@@ -16,9 +16,9 @@
 
 .fixture {
     display: block;
-    padding: var(--spacing-1);
+    padding: var(--spacing-1) 0;
     border-radius: var(--radius-sm);
-    font-size: var(--font-xs);
+    font-size: var(--font-2xs);
     font-weight: var(--font-weight-semibold);
     text-align: center;
     white-space: nowrap;
@@ -60,4 +60,15 @@
 
 .unknown {
     color: var(--color-gray-400);
+}
+
+@media (min-width: 768px) {
+    .fixtureStrip {
+        grid-template-columns: repeat(3, minmax(3.75rem, 1fr));
+    }
+
+    .fixture {
+        padding: var(--spacing-1);
+        font-size: var(--font-xs);
+    }
 }
