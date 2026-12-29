@@ -41,7 +41,13 @@ function CupSubmitPicker({
                 Selected {selected.length} / {required}
             </p>
             <p className={styles.notice}>Pick in rank order — your first pick settles tied scores first (rule 4.7).</p>
-            {data.squadGameweek ? (
+            {data.hasPendingTransfers ? (
+                <p className={styles.notice}>
+                    Showing your projected squad including pending transfers/swaps
+                    {data.squadGameweek ? ` (based on GW${data.squadGameweek})` : ''}. Transfers are confirmed at the
+                    deadline.
+                </p>
+            ) : data.squadGameweek ? (
                 <p className={styles.notice}>
                     Picking provisionally from your GW{data.squadGameweek} squad, the most recent processed one.
                     Transfers for this gameweek are only checked at the deadline, so your cup team is confirmed once

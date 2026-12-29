@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { makeStandardRoster } from '../../transfers/lib/validators/fixtures';
-import { getCupSquad } from './cup-squad';
+import { diffProjectedSquad, getCupSquad } from './cup-squad';
 
 describe('getCupSquad', () => {
     it('returns the 12 selectable squad players and excludes the on-loan slot', () => {
@@ -22,5 +22,35 @@ describe('getCupSquad', () => {
         const squad = getCupSquad(makeStandardRoster(), new Set([106]));
         expect(squad.find((p) => p.code === 106)?.isPending).toBe(true);
         expect(squad.find((p) => p.code === 107)?.isPending).toBe(false);
+    });
+});
+
+describe('diffProjectedSquad', () => {
+    it('reports no pending players or changes when the roster is unchanged', () => {
+        const base = makeStandardRoster();
+        const projected = makeStandardRoster();
+        const diff = diffProjectedSquad(base, projected);
+        expect(diff.pendingPlayerCodes.size).toBe(0);
+        expect(diff.hasChanges).toBe(false);
+    });
+
+    it('marks an incoming transfer player as pending and flags hasChanges', () => {
+        const base = makeStandardRoster();
+        const projected = makeStandardRoster();
+        projected.mid_0.player = { ...projected.mid_0.player, playerCode: 999, playerName: 'New Mid' };
+
+        const diff = diffProjectedSquad(base, projected);
+        expect([...diff.pendingPlayerCodes]).toEqual([999]);
+        expect(diff.hasChanges).toBe(true);
+    });
+
+    it('flags hasChanges when a player is loaned out even without an incoming player', () => {
+        const base = makeStandardRoster();
+        const projected = makeStandardRoster();
+        projected.mid_0.player = { ...projected.mid_0.player, onLoanTo: 'bob' };
+
+        const diff = diffProjectedSquad(base, projected);
+        expect(diff.pendingPlayerCodes.size).toBe(0);
+        expect(diff.hasChanges).toBe(true);
     });
 });
