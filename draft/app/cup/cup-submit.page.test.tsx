@@ -195,6 +195,10 @@ describe('CupSubmitPage', () => {
                             },
                             { code: 206, name: 'Returnee', position: 'mid', isSub: false, isPending: true },
                         ],
+                        allPlayers: [
+                            { code: 101, name: 'Salah', position: 'wa', teamCode: 14, clubShortName: 'LIV' },
+                            { code: 205, name: 'Palmer', position: 'wa', teamCode: 8, clubShortName: 'CHE' },
+                        ],
                     }),
                 Component: CupSubmitPage,
             },
@@ -207,6 +211,10 @@ describe('CupSubmitPage', () => {
         });
         expect(screen.getByText('pending · replaces Watkins')).toBeDefined();
         expect(screen.getByText('pending')).toBeDefined();
+
+        // Also verified on the All Players tab (via toCatalogRow).
+        fireEvent.click(screen.getByRole('tab', { name: /All Players/ }));
+        expect(screen.getByText('pending · replaces Watkins')).toBeDefined();
     });
 
     it('drops previously submitted picks removed by a pending transfer when unavailable so the manager can pick a replacement', async () => {
