@@ -32,6 +32,8 @@ export function findCountingSubmission(
 export interface CupSubmissionValidation {
     valid: boolean;
     errors: string[];
+    /** Valid catalog picks not present in the manager's loaded squad (flagged in AdminReason for review). */
+    outOfSquadPlayers: number[];
 }
 
 /**
@@ -122,16 +124,20 @@ export function findUsedPlayers(
  * Validate a manager's cup team selection against the round's rules:
  * - exactly the required number of players
  * - no duplicate picks
- * - every pick is in the manager's squad
+ * - every pick is in the manager's squad (or in `catalogCodes` when the
+ *   full-player-list fallback is available, in which case out-of-squad picks
+ *   are reported in `outOfSquadPlayers` so admins can verify them at deadline)
  * - no player reused from elsewhere in the same stage (other leg, other group game)
  */
 export function validateCupSubmission(params: {
     players: number[];
     playersRequired: number;
     squadCodes: number[];
+    /** All valid league player codes; when provided, out-of-squad catalog picks are allowed and flagged. */
+    catalogCodes?: number[];
     usedPlayers?: number[];
 }): CupSubmissionValidation {
-    const { players, playersRequired, squadCodes, usedPlayers = [] } = params;
+    const { players, playersRequired, squadCodes, catalogCodes, usedPlayers = [] } = params;
     const errors: string[] = [];
 
     if (players.length !== playersRequired) {
@@ -143,9 +149,20 @@ export function validateCupSubmission(params: {
     }
 
     const squad = new Set(squadCodes);
-    const notInSquad = players.filter((code) => !squad.has(code));
-    if (notInSquad.length > 0) {
-        errors.push(`These players are not in your squad: ${notInSquad.join(', ')}.`);
+    let outOfSquadPlayers: number[] = [];
+
+    if (catalogCodes && catalogCodes.length > 0) {
+        const catalog = new Set(catalogCodes);
+        const unknown = players.filter((code) => !squad.has(code) && !catalog.has(code));
+        if (unknown.length > 0) {
+            errors.push(`These players were not found in the player list: ${unknown.join(', ')}.`);
+        }
+        outOfSquadPlayers = players.filter((code) => !squad.has(code) && catalog.has(code));
+    } else {
+        const notInSquad = players.filter((code) => !squad.has(code));
+        if (notInSquad.length > 0) {
+            errors.push(`These players are not in your squad: ${notInSquad.join(', ')}.`);
+        }
     }
 
     const reused = findReusedPlayers(players, usedPlayers);
@@ -153,5 +170,18 @@ export function validateCupSubmission(params: {
         errors.push(`These players were already used in this stage: ${reused.join(', ')}.`);
     }
 
-    return { valid: errors.length === 0, errors };
+    return { valid: errors.length === 0, errors, outOfSquadPlayers };
+}
+
+/**
+ * Format the audit note written to `AdminReason` when a manager submits players
+ * from the full-player-list fallback that are not in their loaded squad.
+ */
+export function formatOutOfSquadReason(outOfSquadPlayers: number[], nameByCode: Map<number, string>): string {
+    if (outOfSquadPlayers.length === 0) return '';
+    const labels = outOfSquadPlayers.map((code) => {
+        const name = nameByCode.get(code);
+        return name ? `${name} (${code})` : String(code);
+    });
+    return `Out-of-squad pick: ${labels.join(', ')}`;
 }

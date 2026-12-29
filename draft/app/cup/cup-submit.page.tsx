@@ -5,15 +5,66 @@ import { Form, Link, useActionData, useLoaderData, useNavigation, useSearchParam
 import { PageHeader } from '../_shared/components/page-header';
 import { SelectUser } from '../_shared/components/select-user';
 import { setUserSelection } from '../_shared/features/user-selection/user-selection.utils';
+import type { CustomPosition } from '../_shared/types/league-types';
 import { CupStageFixtureHeader, CupStageFixtureStrip } from './components/cup-stage-fixture-strip';
 import styles from './cup-submit.module.css';
 import { CUP_STAGES } from './lib/cup-rules';
+import type { CupCatalogPlayer, CupSquadPlayer } from './lib/cup-squad';
 import type { CupSubmitPageData } from './types/cup-page-types';
 
 interface CupActionData {
     success?: boolean;
     error?: string;
     message?: string;
+}
+
+const POSITION_OPTIONS: { value: '' | CustomPosition; label: string }[] = [
+    { value: '', label: 'All positions' },
+    { value: 'gk', label: 'GK' },
+    { value: 'cb', label: 'CB' },
+    { value: 'fb', label: 'FB' },
+    { value: 'mid', label: 'MID' },
+    { value: 'wa', label: 'WA' },
+    { value: 'ca', label: 'CA' },
+];
+
+const INITIAL_CATALOG_LIMIT = 50;
+
+type PickerTab = 'squad' | 'all';
+
+interface PickerRowPlayer {
+    code: number;
+    name: string;
+    position: CustomPosition;
+    teamCode?: number;
+    clubShortName?: string;
+    isPending: boolean;
+    inSquad: boolean;
+}
+
+function toSquadRow(player: CupSquadPlayer): PickerRowPlayer {
+    return {
+        code: player.code,
+        name: player.name,
+        position: player.position,
+        teamCode: player.teamCode,
+        clubShortName: player.clubShortName,
+        isPending: player.isPending,
+        inSquad: true,
+    };
+}
+
+function toCatalogRow(player: CupCatalogPlayer, squadByCode: Map<number, CupSquadPlayer>): PickerRowPlayer {
+    const squadMatch = squadByCode.get(player.code);
+    return {
+        code: player.code,
+        name: player.name,
+        position: player.position,
+        teamCode: player.teamCode,
+        clubShortName: player.clubShortName || undefined,
+        isPending: squadMatch?.isPending ?? false,
+        inSquad: squadMatch !== undefined,
+    };
 }
 
 function CupSubmitPicker({
@@ -24,14 +75,26 @@ function CupSubmitPicker({
     isSubmitting: boolean;
 }) {
     const squadByCode = new Map(data.squad.map((player) => [player.code, player]));
-    // Drop previously submitted picks that are no longer in the manager's projected
-    // squad (e.g. transferred out after submitting) so the manager is not locked out
-    // of picking a replacement.
-    const initialSelected = data.existingPlayers.filter((code) => squadByCode.has(code));
+    const catalogByCode = new Map(data.allPlayers.map((player) => [player.code, player]));
+
+    // Preserve previously submitted picks that exist in the manager's projected squad
+    // or in the league player catalog (so fallback picks stay visible on reload, while
+    // truly unknown codes can never lock a manager out).
+    const initialSelected = data.existingPlayers.filter((code) => squadByCode.has(code) || catalogByCode.has(code));
     const removedExistingCount = data.existingPlayers.length - initialSelected.length;
 
     const [selected, setSelected] = useState<number[]>(initialSelected);
+    const [activeTab, setActiveTab] = useState<PickerTab>(
+        data.squad.length === 0 && data.allPlayers.length > 0 ? 'all' : 'squad',
+    );
+    const [searchQuery, setSearchQuery] = useState('');
+    const [positionFilter, setPositionFilter] = useState<'' | CustomPosition>('');
+    const [clubFilter, setClubFilter] = useState('');
+    const [showAllCatalog, setShowAllCatalog] = useState(false);
+
     const required = data.round.playersRequired;
+    const hasAnyPlayers = data.squad.length > 0 || data.allPlayers.length > 0;
+    const outOfSquadSelected = selected.filter((code) => !squadByCode.has(code));
 
     function toggle(code: number) {
         setSelected((current) => {
@@ -45,6 +108,25 @@ function CupSubmitPicker({
         setSelected((current) => current.filter((c) => c !== code));
     }
 
+    const clubOptions = [...new Set(data.allPlayers.map((p) => p.clubShortName).filter(Boolean))].sort();
+
+    const normalizedSearch = searchQuery.trim().toLowerCase();
+    const filteredCatalog =
+        activeTab === 'all'
+            ? data.allPlayers.filter((player) => {
+                  if (normalizedSearch && !player.name.toLowerCase().includes(normalizedSearch)) return false;
+                  if (positionFilter && player.position !== positionFilter) return false;
+                  if (clubFilter && player.clubShortName !== clubFilter) return false;
+                  return true;
+              })
+            : [];
+
+    const visibleCatalog = showAllCatalog ? filteredCatalog : filteredCatalog.slice(0, INITIAL_CATALOG_LIMIT);
+    const rows: PickerRowPlayer[] =
+        activeTab === 'squad'
+            ? data.squad.map(toSquadRow)
+            : visibleCatalog.map((player) => toCatalogRow(player, squadByCode));
+
     const slots = Array.from({ length: required }, (_, index) => index);
 
     return (
@@ -52,7 +134,7 @@ function CupSubmitPicker({
             {removedExistingCount > 0 ? (
                 <p className={styles.notice}>
                     {removedExistingCount} previously submitted{' '}
-                    {removedExistingCount === 1 ? 'player is' : 'players are'} no longer in your projected squad
+                    {removedExistingCount === 1 ? 'player is' : 'players are'} no longer available
                     {data.submissionOpen
                         ? ` — pick ${removedExistingCount === 1 ? 'a replacement' : 'replacements'} and resubmit.`
                         : '.'}
@@ -73,10 +155,13 @@ function CupSubmitPicker({
             ) : null}
             {data.squad.length === 0 ? (
                 <p className={styles.notice}>
-                    No squad is available for your division yet, so there is nobody to pick. An admin needs to commit
-                    teams for your division, after which this picker loads automatically.
+                    {data.allPlayers.length > 0
+                        ? 'No squad is loaded for your division yet — you can still pick from All Players below (flagged for admin review at the deadline).'
+                        : 'No squad is available for your division yet, so there is nobody to pick. An admin needs to commit teams for your division, after which this picker loads automatically.'}
                 </p>
-            ) : (
+            ) : null}
+
+            {hasAnyPlayers && (
                 <Form method="post">
                     <input type="hidden" name="manager" value={data.selectedUserId} />
                     <input type="hidden" name="division" value={data.division ?? ''} />
@@ -105,7 +190,9 @@ function CupSubmitPicker({
                         <div className={styles.selectedSlots}>
                             {slots.map((slotIndex) => {
                                 const code = selected[slotIndex];
-                                const player = code !== undefined ? squadByCode.get(code) : undefined;
+                                const squadPlayer = code !== undefined ? squadByCode.get(code) : undefined;
+                                const catalogPlayer = code !== undefined ? catalogByCode.get(code) : undefined;
+                                const player = squadPlayer ?? catalogPlayer;
                                 if (!player) {
                                     return (
                                         <span key={`empty-${slotIndex}`} className={styles.emptySlot}>
@@ -113,11 +200,18 @@ function CupSubmitPicker({
                                         </span>
                                     );
                                 }
+                                const isOutOfSquad = squadPlayer === undefined;
                                 return (
-                                    <span key={player.code} className={styles.selectedChip}>
+                                    <span
+                                        key={player.code}
+                                        className={`${styles.selectedChip} ${
+                                            isOutOfSquad ? styles.outOfSquadChip : ''
+                                        }`}
+                                    >
                                         <span className={styles.chipRank}>#{slotIndex + 1}</span>
                                         <span className={styles.chipName}>{player.name}</span>
-                                        {player.isPending && <span className={styles.pendingBadge}>pending</span>}
+                                        {squadPlayer?.isPending && <span className={styles.pendingBadge}>pending</span>}
+                                        {isOutOfSquad && <span className={styles.outOfSquadBadge}>not in squad</span>}
                                         {data.submissionOpen && (
                                             <button
                                                 type="button"
@@ -132,63 +226,180 @@ function CupSubmitPicker({
                                 );
                             })}
                         </div>
+
+                        {outOfSquadSelected.length > 0 && (
+                            <p className={styles.warningNotice}>
+                                {outOfSquadSelected.length} selected{' '}
+                                {outOfSquadSelected.length === 1 ? 'player is' : 'players are'} not in your loaded squad
+                                — your submission will be flagged for admin review at the deadline.
+                            </p>
+                        )}
                     </section>
 
-                    <div className={styles.squadTable}>
-                        <div className={styles.squadHeader}>
-                            <span className={styles.squadHeaderTitle}>Player</span>
-                            <CupStageFixtureHeader stageGameweeks={data.stageGameweeks} />
+                    {data.allPlayers.length > 0 && (
+                        <div className={styles.tabs} role="tablist" aria-label="Player list source">
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeTab === 'squad'}
+                                className={`${styles.tab} ${activeTab === 'squad' ? styles.activeTab : ''}`}
+                                onClick={() => setActiveTab('squad')}
+                            >
+                                {`My Squad (${data.squad.length})`}
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeTab === 'all'}
+                                className={`${styles.tab} ${activeTab === 'all' ? styles.activeTab : ''}`}
+                                onClick={() => setActiveTab('all')}
+                            >
+                                {`All Players (${data.allPlayers.length})`}
+                            </button>
                         </div>
+                    )}
 
-                        <div className={styles.squadRows}>
-                            {data.squad.map((player) => {
-                                const usedInGw = data.usedPlayersByGameweek[player.code];
-                                const isUsed = usedInGw !== undefined;
-                                const rank = selected.indexOf(player.code) + 1;
-                                const isChecked = rank > 0;
-                                const teamFixtures =
-                                    player.teamCode !== undefined
-                                        ? data.stageFixturesByTeamCode[player.teamCode]
-                                        : undefined;
-
-                                return (
-                                    <button
-                                        type="button"
-                                        key={player.code}
-                                        className={`${styles.playerRow} ${isChecked ? styles.selected : ''} ${
-                                            isUsed ? styles.used : ''
-                                        }`}
-                                        disabled={isUsed || !data.submissionOpen}
-                                        onClick={() => toggle(player.code)}
+                    {activeTab === 'all' && (
+                        <div className={styles.catalogControls}>
+                            <p className={styles.catalogHint}>
+                                Missing a player from your squad? Search the full player list below — picks outside your
+                                loaded squad are submitted and flagged for admin review at the deadline.
+                            </p>
+                            <div className={styles.filters}>
+                                <input
+                                    type="search"
+                                    className={styles.searchInput}
+                                    aria-label="Search players"
+                                    placeholder="Search player name…"
+                                    value={searchQuery}
+                                    onChange={(event) => {
+                                        setSearchQuery(event.target.value);
+                                        setShowAllCatalog(false);
+                                    }}
+                                />
+                                <select
+                                    className={styles.select}
+                                    aria-label="Filter by position"
+                                    value={positionFilter}
+                                    onChange={(event) => {
+                                        setPositionFilter(event.target.value as '' | CustomPosition);
+                                        setShowAllCatalog(false);
+                                    }}
+                                >
+                                    {POSITION_OPTIONS.map((option) => (
+                                        <option key={option.value || 'all'} value={option.value}>
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </select>
+                                {clubOptions.length > 0 && (
+                                    <select
+                                        className={styles.select}
+                                        aria-label="Filter by club"
+                                        value={clubFilter}
+                                        onChange={(event) => {
+                                            setClubFilter(event.target.value);
+                                            setShowAllCatalog(false);
+                                        }}
                                     >
-                                        <span className={styles.playerInfo}>
-                                            <span className={styles.playerTitleLine}>
-                                                {isChecked && <span className={styles.rankBadge}>#{rank}</span>}
-                                                <span className={styles.playerName}>{player.name}</span>
-                                            </span>
-                                            <span className={styles.playerMeta}>
-                                                <span className={styles.playerPosition}>{player.position}</span>
-                                                {player.clubShortName && (
-                                                    <span className={styles.playerClub}>{player.clubShortName}</span>
-                                                )}
-                                                {player.isPending && (
-                                                    <span className={styles.pendingBadge}>pending</span>
-                                                )}
-                                                {usedInGw !== undefined && (
-                                                    <span className={styles.usedBadge}>{`Used GW${usedInGw}`}</span>
-                                                )}
-                                            </span>
-                                        </span>
-
-                                        <CupStageFixtureStrip
-                                            stageGameweeks={data.stageGameweeks}
-                                            teamGameweeks={teamFixtures}
-                                        />
-                                    </button>
-                                );
-                            })}
+                                        <option value="">All clubs</option>
+                                        {clubOptions.map((club) => (
+                                            <option key={club} value={club}>
+                                                {club}
+                                            </option>
+                                        ))}
+                                    </select>
+                                )}
+                            </div>
                         </div>
-                    </div>
+                    )}
+
+                    {rows.length > 0 ? (
+                        <div className={styles.squadTable}>
+                            <div className={styles.squadHeader}>
+                                <span className={styles.squadHeaderTitle}>Player</span>
+                                <CupStageFixtureHeader stageGameweeks={data.stageGameweeks} />
+                            </div>
+
+                            <div className={styles.squadRows}>
+                                {rows.map((player) => {
+                                    const usedInGw = data.usedPlayersByGameweek[player.code];
+                                    const isUsed = usedInGw !== undefined;
+                                    const rank = selected.indexOf(player.code) + 1;
+                                    const isChecked = rank > 0;
+                                    const teamFixtures =
+                                        player.teamCode !== undefined
+                                            ? data.stageFixturesByTeamCode[player.teamCode]
+                                            : undefined;
+
+                                    return (
+                                        <button
+                                            type="button"
+                                            key={player.code}
+                                            className={`${styles.playerRow} ${isChecked ? styles.selected : ''} ${
+                                                isUsed ? styles.used : ''
+                                            }`}
+                                            disabled={isUsed || !data.submissionOpen}
+                                            onClick={() => toggle(player.code)}
+                                        >
+                                            <span className={styles.playerInfo}>
+                                                <span className={styles.playerTitleLine}>
+                                                    {isChecked && <span className={styles.rankBadge}>#{rank}</span>}
+                                                    <span className={styles.playerName}>{player.name}</span>
+                                                </span>
+                                                <span className={styles.playerMeta}>
+                                                    <span className={styles.playerPosition}>{player.position}</span>
+                                                    {player.clubShortName && (
+                                                        <span className={styles.playerClub}>
+                                                            {player.clubShortName}
+                                                        </span>
+                                                    )}
+                                                    {activeTab === 'all' && player.inSquad && (
+                                                        <span className={styles.inSquadBadge}>in squad</span>
+                                                    )}
+                                                    {!player.inSquad && isChecked && (
+                                                        <span className={styles.outOfSquadBadge}>not in squad</span>
+                                                    )}
+                                                    {player.isPending && (
+                                                        <span className={styles.pendingBadge}>pending</span>
+                                                    )}
+                                                    {usedInGw !== undefined && (
+                                                        <span className={styles.usedBadge}>{`Used GW${usedInGw}`}</span>
+                                                    )}
+                                                </span>
+                                            </span>
+
+                                            <CupStageFixtureStrip
+                                                stageGameweeks={data.stageGameweeks}
+                                                teamGameweeks={teamFixtures}
+                                            />
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    ) : (
+                        <p className={styles.notice}>
+                            {activeTab === 'all'
+                                ? 'No players match your search filters.'
+                                : 'No players in your loaded squad — switch to All Players to pick manually.'}
+                        </p>
+                    )}
+
+                    {activeTab === 'all' && !showAllCatalog && filteredCatalog.length > INITIAL_CATALOG_LIMIT && (
+                        <div className={styles.catalogFooter}>
+                            <span className={styles.hint}>
+                                {`Showing ${visibleCatalog.length} of ${filteredCatalog.length} players`}
+                            </span>
+                            <button
+                                type="button"
+                                className={styles.showAllButton}
+                                onClick={() => setShowAllCatalog(true)}
+                            >
+                                {`Show all ${filteredCatalog.length} players`}
+                            </button>
+                        </div>
+                    )}
                 </Form>
             )}
         </>

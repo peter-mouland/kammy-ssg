@@ -4,7 +4,7 @@ import type { DivisionId, ManagerId, UserTeamsSheetData } from '../../_shared/ty
 import type { CupFixture, CupStageFixturesByTeamCode, CupStageGameweekInfo } from '../lib/cup-fixtures';
 import type { CupLeagueTable } from '../lib/cup-leagues';
 import type { CupMatchupView } from '../lib/cup-matchups';
-import type { CupSquadPlayer } from '../lib/cup-squad';
+import type { CupCatalogPlayer, CupSquadPlayer } from '../lib/cup-squad';
 import type { CupStanding } from '../lib/cup-standings';
 import type { CupTeamVisibility } from '../lib/cup-visibility';
 import type { CupConfig, CupMatchup, CupRound } from './cup-types';
@@ -103,4 +103,6 @@ export interface CupSubmitPageData {
     stageGameweeks: CupStageGameweekInfo[];
     /** Per-club fixtures across all `stageGameweeks`, keyed by FPL team code. */
     stageFixturesByTeamCode: CupStageFixturesByTeamCode;
+    /** Full searchable league player catalog for picking fallback players when a squad is incomplete. */
+    allPlayers: CupCatalogPlayer[];
 }

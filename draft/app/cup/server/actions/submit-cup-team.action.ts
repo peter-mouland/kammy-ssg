@@ -8,7 +8,8 @@ import type { DivisionId } from '../../../_shared/types/league-types';
 import { getRoundForGameweek } from '../../lib/cup-config';
 import { isSubmissionOpen } from '../../lib/cup-deadlines';
 import { CUP_STAGES, isKnockoutStage } from '../../lib/cup-rules';
-import { findUsedPlayers, validateCupSubmission } from '../../lib/cup-submission';
+import { buildCupCatalogPlayers } from '../../lib/cup-squad';
+import { findUsedPlayers, formatOutOfSquadReason, validateCupSubmission } from '../../lib/cup-submission';
 import { isManagerInStageDraw, openPlayoffRounds } from '../../lib/knockout';
 import type { CupRound, CupStageId, ProcessedCupSheetData } from '../../types/cup-types';
 import { addCupSubmission, readCupBracket, readCupConfig, readCupSubmissions } from '../cup-sheets';
@@ -76,19 +77,24 @@ export async function handleCupSubmission(input: {
         return { success: false, error: `You are not in the ${CUP_STAGES[round.stage].label} draw.` };
     }
 
-    // Use the exact same projected squad helper as the picker: latest committed
-    // squad plus valid pending open-gameweek transfers/swaps/trades/loans.
-    const selectionGameweekData = (await fplApiCache.getSelectionGameweekData()) ?? null;
+    // Use the exact same projected squad helper and league player catalog as the
+    // picker so both agree on in-squad picks and All Players fallback picks.
+    const [selectionGameweekData, fplPlayersByCode] = await Promise.all([
+        fplApiCache.getSelectionGameweekData().then((gw) => gw ?? null),
+        fplApiCache.getPlayersByCode().catch(() => ({})),
+    ]);
     const projected = await getProjectedCupSquad({
         divisionId: eligibleTeam.divisionId,
         managerId: manager,
         roundGameweek: gameweek,
         selectionGameweekData,
     });
-    if (!projected) {
+    const catalogPlayers = buildCupCatalogPlayers(fplPlayersByCode);
+    if (!projected && catalogPlayers.length === 0) {
         return { success: false, error: 'Could not find your squad for this gameweek.' };
     }
-    const squadCodes = projected.squad.map((player) => player.code);
+    const squadCodes = projected ? projected.squad.map((player) => player.code) : [];
+    const catalogCodes = catalogPlayers.length > 0 ? catalogPlayers.map((player) => player.code) : undefined;
 
     // The ban works in both directions: a leg-1 submission made after leg 2 must
     // respect leg 2's players just as much as the reverse.
@@ -98,11 +104,15 @@ export async function handleCupSubmission(input: {
         players,
         playersRequired: round.playersRequired,
         squadCodes,
+        catalogCodes,
         usedPlayers,
     });
     if (!validation.valid) {
         return { success: false, error: validation.errors.join(' ') };
     }
+
+    const nameByCode = new Map(catalogPlayers.map((player) => [player.code, player.name]));
+    const adminReason = formatOutOfSquadReason(validation.outOfSquadPlayers, nameByCode);
 
     const submission: ProcessedCupSheetData = {
         status: 'PENDING',
@@ -114,9 +124,14 @@ export async function handleCupSubmission(input: {
         leg: round.leg,
         players,
         submittedByAdmin: false,
-        adminReason: '',
+        adminReason,
     };
 
     await addCupSubmission(submission);
-    return { success: true, message: 'Cup team submitted.' };
+    return {
+        success: true,
+        message: adminReason
+            ? 'Cup team submitted (flagged for admin review — includes players outside your loaded squad).'
+            : 'Cup team submitted.',
+    };
 }
