@@ -165,7 +165,9 @@ describe('/cup/submit loader — projected squad', () => {
         expect(pageData.hasPendingTransfers).toBe(true);
         expect(pageData.squad.map((p) => p.code)).toEqual([101, 102, 103, 205]);
         expect(pageData.squad.find((p) => p.code === 205)?.isPending).toBe(true);
+        expect(pageData.squad.find((p) => p.code === 205)?.replacingPlayerName).toBe('MidOut');
         expect(pageData.squad.find((p) => p.code === 101)?.isPending).toBe(false);
+        expect(pageData.squad.find((p) => p.code === 101)?.replacingPlayerName).toBeUndefined();
     });
 
     it('returns per-stage gameweeks, club fixtures, used-in-GW map, and player club metadata', async () => {

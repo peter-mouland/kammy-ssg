@@ -68,11 +68,14 @@ export async function getProjectedCupSquad(input: {
                     projectedRoster,
                 );
                 return {
-                    squad: rawProjected.map((player) => ({
-                        ...player,
-                        isPending: pendingPlayerCodes.has(player.code),
-                        replacingPlayerName: replacingPlayerNameByCode.get(player.code),
-                    })),
+                    squad: rawProjected.map((player) => {
+                        const replacingPlayerName = replacingPlayerNameByCode.get(player.code);
+                        return {
+                            ...player,
+                            isPending: pendingPlayerCodes.has(player.code),
+                            ...(replacingPlayerName ? { replacingPlayerName } : {}),
+                        };
+                    }),
                     squadGameweek,
                     hasPendingTransfers: hasChanges,
                 };
