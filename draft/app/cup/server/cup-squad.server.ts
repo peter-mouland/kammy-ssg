@@ -40,9 +40,13 @@ export async function getProjectedCupSquad(input: {
     const squadGameweek = team.gameweek !== roundGameweek ? team.gameweek : null;
 
     // Only project open-gameweek transfers when the round has not been committed yet
-    // and the open selection gameweek is ahead of the base committed squad.
+    // AND has not already passed its deadline (any roundGameweek < selectionGameweek
+    // is already closed, so it must never receive the next open week's transfers).
     const shouldProject =
-        team.gameweek < roundGameweek && !!selectionGameweekData && selectionGameweekData.fplEvent.id > team.gameweek;
+        team.gameweek < roundGameweek &&
+        !!selectionGameweekData &&
+        roundGameweek >= selectionGameweekData.fplEvent.id &&
+        selectionGameweekData.fplEvent.id > team.gameweek;
 
     if (!shouldProject) {
         return {
@@ -56,13 +60,19 @@ export async function getProjectedCupSquad(input: {
         const transfersData = await getTransfersDataForDivision(divisionId, selectionGameweekData, {});
         const divisionRosters = transfersData.divisionRosters as RosterByManagerId | undefined;
         const projectedRoster = divisionRosters?.[managerId]?.roster;
-        if (projectedRoster && getCupSquad(projectedRoster).length > 0) {
-            const { pendingPlayerCodes, hasChanges } = diffProjectedSquad(team.roster, projectedRoster);
-            return {
-                squad: getCupSquad(projectedRoster, pendingPlayerCodes),
-                squadGameweek,
-                hasPendingTransfers: hasChanges,
-            };
+        if (projectedRoster) {
+            const rawProjected = getCupSquad(projectedRoster);
+            if (rawProjected.length > 0) {
+                const { pendingPlayerCodes, hasChanges } = diffProjectedSquad(team.roster, projectedRoster);
+                return {
+                    squad: rawProjected.map((player) => ({
+                        ...player,
+                        isPending: pendingPlayerCodes.has(player.code),
+                    })),
+                    squadGameweek,
+                    hasPendingTransfers: hasChanges,
+                };
+            }
         }
     } catch (error) {
         console.warn(`Could not project pending transfers for ${managerId} (${divisionId}):`, error);

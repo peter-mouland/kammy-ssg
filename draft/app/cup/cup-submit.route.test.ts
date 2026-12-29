@@ -1,0 +1,170 @@
+/* Location: app/cup/cup-submit.route.test.ts */
+
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { CACHE_KEYS } from '../_shared/lib/cache/cache-config';
+import { dataCache } from '../_shared/lib/cache/data-cache.service';
+import { resetInMemoryFirestore } from '../_shared/lib/firestore-cache/firestore-memory';
+import { googleAuthHandler, sheetHandlers } from '../_shared/test/google-sheets-msw';
+import { createDivisionTeamsDocument } from '../scoring/index.server';
+import type { DivisionTeamsDocument, RosterByManagerId } from '../teams';
+import * as route from './cup-submit.route';
+import type { CupSubmitPageData } from './types/cup-page-types';
+
+process.env.KAMMY_FIXTURE_FIRESTORE = '1';
+
+const CUP_CONFIG_TAB = [
+    ['Key', 'Value'],
+    ['season', '2526'],
+    ['league', '1,2,3'],
+    ['r16', '4,5'],
+    ['qf', '6,7'],
+    ['sf', '8,9'],
+    ['final', '10'],
+];
+
+const CUP_TAB = [
+    [
+        'Status',
+        'Timestamp',
+        'Manager',
+        'Division',
+        'Gameweek',
+        'Stage',
+        'Leg',
+        'Players',
+        'SubmittedByAdmin',
+        'AdminReason',
+    ],
+];
+
+const USER_TEAMS_TAB = [
+    ['User ID', 'User Name', 'Team Name', 'Division ID', 'Last Updated'],
+    ['ann', 'Ann', 'Ann FC', 'premierLeague', '2026-08-01'],
+];
+
+const DIVISIONS_TAB = [
+    ['id', 'spreadsheetKey', 'label', 'order', 'url', 'promotion', 'relegation', 'cup'],
+    ['premierLeague', 'premierLeague', 'Premier League', 1, 'premier-league', 'FALSE', 'TRUE', 'TRUE'],
+];
+
+const CUP_BRACKET_TAB = [['Stage', 'Tie', 'Home', 'Away', 'HomeAggregate', 'AwayAggregate', 'Winner', 'Gameweek']];
+
+const TRANSFERS_TAB = [
+    [
+        'Status',
+        'Timestamp',
+        'Manager',
+        'Transfer Out',
+        'Code Out',
+        'Transfer In',
+        'Code In',
+        'Transfer Type',
+        'Comment',
+        'Loan To',
+        'Loan From',
+    ],
+];
+
+const { handlers, store } = sheetHandlers({
+    CupConfig: CUP_CONFIG_TAB,
+    Cup: CUP_TAB,
+    CupBracket: CUP_BRACKET_TAB,
+    UserTeams: USER_TEAMS_TAB,
+    Divisions: DIVISIONS_TAB,
+    'premierLeague-transfers': TRANSFERS_TAB,
+});
+const server = setupServer(googleAuthHandler, ...handlers);
+
+const makeEvent = (id: number, start: string, end: string) => ({
+    fplEvent: { id, name: `Gameweek ${id}`, is_current: id === 3, deadline_time: end, finished: id < 3 },
+    gameWeekIndex: id - 1,
+    start: new Date(start),
+    end: new Date(end),
+    isCurrent: id === 3,
+    isNext: id === 4,
+    hasPassed: id < 3,
+});
+
+const makePlayer = (code: number, webName: string, position: string) => ({
+    id: code,
+    code,
+    web_name: webName,
+    first_name: webName,
+    second_name: webName,
+    team_code: code,
+    draft: { position, isHidden: false, isNew: false, pointsTotal: 0 },
+});
+
+const load = async (search = '') => {
+    const result = await route.loader({
+        request: new Request(`http://localhost/cup/submit${search}`),
+    } as Parameters<typeof route.loader>[0]);
+    return (result as unknown as { data: CupSubmitPageData }).data;
+};
+
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+beforeEach(() => dataCache.clear());
+afterEach(() => {
+    server.resetHandlers();
+    resetInMemoryFirestore();
+    store.reset();
+});
+afterAll(() => server.close());
+
+describe('/cup/submit loader — projected squad', () => {
+    it('passes selectionGameweekData through to getCupSubmitData and surfaces pending transfers', async () => {
+        await dataCache.get(CACHE_KEYS.FPL.EVENTS, async () => [
+            makeEvent(1, '2020-01-01T00:00:00Z', '2020-01-02T00:00:00Z'),
+            makeEvent(2, '2020-01-02T00:00:00Z', '2020-01-03T00:00:00Z'),
+            makeEvent(3, '2020-01-03T00:00:00Z', '2099-01-01T00:00:00Z'),
+        ]);
+        await dataCache.get(CACHE_KEYS.FPL.FIXTURES, async () => []);
+        await dataCache.get(CACHE_KEYS.FPL.TEAMS, async () => []);
+        await dataCache.get(CACHE_KEYS.FPL.PLAYERS, async () => [
+            makePlayer(101, 'Keeper', 'gk'),
+            makePlayer(102, 'Back', 'cb'),
+            makePlayer(103, 'Fullback', 'fb'),
+            makePlayer(104, 'MidOut', 'mid'),
+            makePlayer(205, 'MidIn', 'mid'),
+        ]);
+
+        const slot = (playerCode: number, playerName: string, playerPosition: string) => ({
+            player: { playerCode, playerName, playerPosition, isSub: false },
+        });
+        await createDivisionTeamsDocument({
+            divisionId: 'premierLeague',
+            gameweek: 2,
+            lastUpdated: '2026-01-01T00:00:00.000Z',
+            teams: {
+                ann: {
+                    roster: {
+                        gk_0: slot(101, 'Keeper', 'gk'),
+                        cb_0: slot(102, 'Back', 'cb'),
+                        fb_0: slot(103, 'Fullback', 'fb'),
+                        mid_0: slot(104, 'MidOut', 'mid'),
+                    },
+                },
+            } as unknown as RosterByManagerId,
+            metadata: {
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+                pointsLastUpdated: null,
+                pointsLastGameweek: null,
+            },
+        } as DivisionTeamsDocument);
+
+        store.append('premierLeague-transfers', [
+            ['', '2026-01-05T12:00:00Z', 'ann', 'MidOut', '104', 'MidIn', '205', 'Transfer', '', '', ''],
+        ]);
+
+        const pageData = await load('?userId=ann&gameweek=3');
+
+        expect(pageData.selectedGameweek).toBe(3);
+        expect(pageData.squadGameweek).toBe(2);
+        expect(pageData.hasPendingTransfers).toBe(true);
+        expect(pageData.squad.map((p) => p.code)).toEqual([101, 102, 103, 205]);
+        expect(pageData.squad.find((p) => p.code === 205)?.isPending).toBe(true);
+        expect(pageData.squad.find((p) => p.code === 101)?.isPending).toBe(false);
+    });
+});
