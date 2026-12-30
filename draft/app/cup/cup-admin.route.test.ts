@@ -55,6 +55,7 @@ const { handlers, store } = sheetHandlers({
     Cup: [CUP_HEADERS],
     CupBracket: [['Stage', 'Tie', 'Home', 'Away']],
     'player-gw-points': [['playerCode']],
+    Players: [['code', 'position', 'team', 'webName', 'isHidden', 'new']],
     UserTeams: USER_TEAMS_TAB,
     Divisions: DIVISIONS_TAB,
 });
@@ -360,5 +361,82 @@ describe('cup admin config validation and draw safety', () => {
         expect(loaded.data.gameweekOptions.some((o) => o.gameweek === 13)).toBe(false);
         const gws = loaded.data.gameweekOptions.map((o) => o.gameweek);
         expect(gws).toEqual([...gws].sort((a, b) => a - b));
+    });
+
+    it('reports player-gw-points coverage in loader and refreshes the sheet via actionType=refreshPoints', async () => {
+        const initial = (await route.loader({} as Parameters<typeof route.loader>[0])) as {
+            data: { pointsSummary: { playerCount: number; latestGameweek: number | null } };
+        };
+        expect(initial.data.pointsSummary).toEqual({ playerCount: 0, latestGameweek: null });
+
+        store.update('Players', 1, [
+            ['code', 'position', 'team', 'webName', 'isHidden', 'new'],
+            ['118748', 'mid', 'Liverpool', 'Salah', '', ''],
+        ]);
+        await dataCache.get(CACHE_KEYS.FPL.PLAYERS, async () => [
+            { code: 118748, id: 1, web_name: 'Salah', team_code: 14 },
+        ]);
+        await dataCache.get(CACHE_KEYS.FPL.TEAMS, async () => [
+            { code: 14, name: 'Liverpool', short_name: 'LIV', id: 1 },
+        ]);
+        server.use(
+            http.get('https://fantasy.premierleague.com/api/element-summary/:id/', () =>
+                HttpResponse.json({
+                    history: [
+                        {
+                            round: 18,
+                            minutes: 90,
+                            goals_scored: 1,
+                            assists: 0,
+                            clean_sheets: 0,
+                            goals_conceded: 0,
+                            own_goals: 0,
+                            penalties_saved: 0,
+                            penalties_missed: 0,
+                            yellow_cards: 0,
+                            red_cards: 0,
+                            saves: 0,
+                            bonus: 0,
+                            clearances_blocks_interceptions: 0,
+                            tackles: 0,
+                            recoveries: 0,
+                            defensive_contribution: 0,
+                            total_points: 7,
+                        },
+                    ],
+                }),
+            ),
+        );
+
+        const refreshed = await post({ actionType: 'refreshPoints' });
+        expect(refreshed.success).toBe(true);
+        expect(refreshed.message).toContain('1 player');
+        expect(refreshed.message).toContain('GW18');
+
+        const after = (await route.loader({} as Parameters<typeof route.loader>[0])) as {
+            data: { pointsSummary: { playerCount: number; latestGameweek: number | null } };
+        };
+        expect(after.data.pointsSummary).toEqual({ playerCount: 1, latestGameweek: 18 });
+    });
+
+    it('sets pointsError and still loads cup config when reading player-gw-points fails', async () => {
+        server.use(
+            http.get('https://sheets.googleapis.com/v4/spreadsheets/:id/values/:range', ({ params }) => {
+                if (!String(params.range).includes('player-gw-points')) return;
+                return HttpResponse.json({ error: { code: 500, message: 'sheets outage' } }, { status: 500 });
+            }),
+        );
+
+        const loaded = (await route.loader({} as Parameters<typeof route.loader>[0])) as {
+            data: {
+                config: { season: string } | null;
+                pointsError?: boolean;
+                pointsSummary: { playerCount: number; latestGameweek: number | null };
+            };
+        };
+
+        expect(loaded.data.config?.season).toBe('2526');
+        expect(loaded.data.pointsError).toBe(true);
+        expect(loaded.data.pointsSummary).toEqual({ playerCount: 0, latestGameweek: null });
     });
 });

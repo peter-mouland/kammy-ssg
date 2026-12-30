@@ -18,7 +18,7 @@
 
 /** `'premierLeague-transfers'!A:M` -> `premierLeague-transfers`. */
 export function tabNameFromRange(range: string): string {
-    return range.replace(/^'?/, '').replace(/'?!.*$/, '');
+    return range.replace(/^'?/, '').replace(/'?(?:!.*)?$/, '');
 }
 
 /**

@@ -4,6 +4,7 @@ import type { DivisionId, ManagerId, UserTeamsSheetData } from '../../_shared/ty
 import type { CupFixture, CupStageFixturesByTeamCode, CupStageGameweekInfo } from '../lib/cup-fixtures';
 import type { CupLeagueTable } from '../lib/cup-leagues';
 import type { CupMatchupView } from '../lib/cup-matchups';
+import type { CupPointsSummary } from '../lib/cup-scoring';
 import type { CupCatalogPlayer, CupSquadPlayer } from '../lib/cup-squad';
 import type { CupStanding } from '../lib/cup-standings';
 import type { CupTeamVisibility } from '../lib/cup-visibility';
@@ -79,7 +80,19 @@ export interface CupAdminPageData {
     managerCount: number;
     /** The Divisions sheet could not be read, so managerCount is unknown, not zero. */
     divisionsError?: boolean;
+    /** The `player-gw-points` sheet could not be read, so pointsSummary is unknown, not empty. */
+    pointsError?: boolean;
+    /** Coverage of the `player-gw-points` sheet that drives cup scores. */
+    pointsSummary: CupPointsSummary;
 }
+
+export interface CupAdminActionData {
+    success?: boolean;
+    error?: string;
+    message?: string;
+}
+
+export const CUP_ADMIN_ACTION_REFRESH_POINTS = 'refreshPoints';
 
 export interface CupSubmitActionData {
     success?: boolean;

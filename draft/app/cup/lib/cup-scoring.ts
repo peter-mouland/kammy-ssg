@@ -100,3 +100,30 @@ export function buildRevealedPicks(
 export function scoreSubmission(players: number[], pointsByCode: Map<number, number>): number {
     return players.reduce((total, code) => total + (pointsByCode.get(code) ?? 0), 0);
 }
+
+export interface CupPointsSummary {
+    playerCount: number;
+    latestGameweek: number | null;
+}
+
+const GW_COLUMN_PATTERN = /^gw-(\d+)(?:-b)?$/;
+
+/**
+ * Summarize the `player-gw-points` sheet for the Cup Admin panel: how many
+ * players are stored and the highest gameweek column with at least one numeric
+ * score (ignoring blank cells, matching `hasGameweekPoints`).
+ */
+export function summarizePointsSheet(rows: PlayerPointsRow[]): CupPointsSummary {
+    let latestGameweek: number | null = null;
+    for (const row of rows) {
+        for (const [key, value] of Object.entries(row)) {
+            const match = GW_COLUMN_PATTERN.exec(key);
+            if (!match || !isNumericPointValue(value)) continue;
+            const gameweek = Number.parseInt(match[1], 10);
+            if (latestGameweek === null || gameweek > latestGameweek) {
+                latestGameweek = gameweek;
+            }
+        }
+    }
+    return { playerCount: rows.length, latestGameweek };
+}

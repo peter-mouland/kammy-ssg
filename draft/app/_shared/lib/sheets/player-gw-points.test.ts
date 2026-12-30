@@ -107,30 +107,37 @@ describe('getGameweekPointsSummary', () => {
 
 describe('writePlayerGameweekPoints', () => {
     const captureWrite = () => {
-        const sent: unknown[] = [];
+        const events: string[] = [];
         server.use(
+            http.post('https://sheets.googleapis.com/v4/spreadsheets/:id/values/:range\\:clear', ({ params }) => {
+                events.push(`clear:${decodeURIComponent(String(params.range))}`);
+                return HttpResponse.json({ clearedRange: "'player-gw-points'" });
+            }),
             http.put('https://sheets.googleapis.com/v4/spreadsheets/:id/values/:range', async ({ request }) => {
-                sent.push(await request.json());
+                await request.json();
+                events.push('write');
                 return HttpResponse.json({ updatedCells: 1 });
             }),
             http.post('https://sheets.googleapis.com/v4/spreadsheets/:id/:action', async ({ request }) => {
-                sent.push(await request.json());
+                await request.json();
+                events.push('batch');
                 return HttpResponse.json({ replies: [] });
             }),
         );
-        return sent;
+        return events;
     };
 
     const ROWS: PlayerGameweekPointsRow[] = [
         { playerCode: 118748, webName: 'Salah', position: 'mid', teamName: 'Liverpool', 'gw-1': 7 },
     ];
 
-    it('stores the rows it is given', async () => {
-        const sent = captureWrite();
+    it('clears stale trailing rows before storing the rows it is given', async () => {
+        const events = captureWrite();
 
         await sheet.writePlayerGameweekPoints(ROWS, ['playerCode', 'webName', 'position', 'teamName', 'gw-1']);
 
-        expect(sent.length).toBeGreaterThan(0);
+        expect(events[0]).toBe("clear:'player-gw-points'");
+        expect(events).toContain('write');
     });
 
     // Writing an empty table would blank the sheet. Better to refuse than to destroy a
