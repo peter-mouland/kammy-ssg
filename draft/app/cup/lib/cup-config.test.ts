@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { CupConfig, CupRound } from '../types/cup-types';
 import {
     buildCupStageTabs,
+    buildGameweekOptions,
     getGameweekForStage,
     getOtherLegGameweek,
     getRoundForGameweek,
@@ -202,5 +203,19 @@ describe('buildCupStageTabs', () => {
     it('omits Play-off tab when no play-off ties exist and returns empty list for unconfigured cup', () => {
         expect(buildCupStageTabs(CONFIG).map((tab) => tab.stage)).toEqual(['league', 'r16', 'qf', 'sf', 'final']);
         expect(buildCupStageTabs(parseCupConfig([]))).toEqual([]);
+    });
+});
+
+describe('buildGameweekOptions', () => {
+    it('sorts and deduplicates configured rounds with extra play-off rounds', () => {
+        const options = buildGameweekOptions(CONFIG, [
+            { stage: 'playoff', leg: 1, gameweek: 26, playersRequired: 4, twoLegged: false },
+            // Duplicate of configured GW24 should keep the configured round label.
+            { stage: 'playoff', leg: 1, gameweek: 24, playersRequired: 4, twoLegged: false },
+        ]);
+
+        expect(options.map((o) => o.gameweek)).toEqual([21, 22, 23, 24, 25, 26, 27, 28, 30, 32, 33]);
+        expect(options.find((o) => o.gameweek === 26)?.label).toContain('Play-off');
+        expect(options.find((o) => o.gameweek === 24)?.label).toContain('Round of 16');
     });
 });

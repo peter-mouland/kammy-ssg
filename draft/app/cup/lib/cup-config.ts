@@ -56,7 +56,7 @@ export function resolveCupRounds(config: CupConfig): CupRound[] {
 
 /**
  * The gameweek picker label: "R16 L2 · GW4", "Final · GW10", "Play-off · GW11".
- * One builder for the admin, overview and submit pickers so they read alike.
+ * One builder for the admin and submit pickers so they read alike.
  */
 export function gameweekOptionLabel(round: CupRound): string {
     return `${CUP_STAGES[round.stage].label}${round.twoLegged ? ` L${round.leg}` : ''} · GW${round.gameweek}`;
@@ -80,7 +80,15 @@ export function buildGameweekOptions(cupConfig: CupConfig, extraRounds: CupRound
     return [...byGameweek.values()].sort((a, b) => a.gameweek - b.gameweek);
 }
 
-const VALID_GW = (gameweek: number) => Number.isInteger(gameweek) && gameweek > 0;
+/** True when a configured gameweek number is a valid positive integer. */
+export function isValidGameweek(gameweek: number): boolean {
+    return Number.isInteger(gameweek) && gameweek > 0;
+}
+
+/** Sorted, deduplicated valid league-stage gameweeks from the cup config. */
+export function getLeagueGameweeks(config: CupConfig): number[] {
+    return [...new Set(config.league.filter(isValidGameweek))].sort((a, b) => a - b);
+}
 
 /**
  * Ordered stage tabs for the persistent `/cup` navigation bar: League Stage,
@@ -89,13 +97,13 @@ const VALID_GW = (gameweek: number) => Number.isInteger(gameweek) && gameweek > 
  */
 export function buildCupStageTabs(cupConfig: CupConfig, bracket: CupMatchup[] = []): CupStageTab[] {
     const tabs: CupStageTab[] = [];
-    const leagueGws = [...new Set(cupConfig.league.filter(VALID_GW))].sort((a, b) => a - b);
+    const leagueGws = getLeagueGameweeks(cupConfig);
     if (leagueGws.length > 0) {
         tabs.push({ stage: 'league', label: CUP_STAGES.league.label, gameweeks: leagueGws, hasDraw: true });
     }
 
     for (const stage of TWO_LEGGED_STAGES) {
-        const gws = [...new Set(cupConfig[stage].filter(VALID_GW))];
+        const gws = [...new Set(cupConfig[stage].filter(isValidGameweek))];
         if (gws.length > 0) {
             tabs.push({
                 stage,
@@ -106,7 +114,7 @@ export function buildCupStageTabs(cupConfig: CupConfig, bracket: CupMatchup[] = 
         }
     }
 
-    if (VALID_GW(cupConfig.final)) {
+    if (isValidGameweek(cupConfig.final)) {
         tabs.push({
             stage: 'final',
             label: CUP_STAGES.final.label,
@@ -120,7 +128,7 @@ export function buildCupStageTabs(cupConfig: CupConfig, bracket: CupMatchup[] = 
             bracket
                 .filter((matchup) => matchup.stage === 'playoff' && matchup.gameweek !== undefined)
                 .map((matchup) => matchup.gameweek as number)
-                .filter(VALID_GW),
+                .filter(isValidGameweek),
         ),
     ].sort((a, b) => a - b);
     if (playoffGws.length > 0) {
@@ -171,13 +179,13 @@ export function getOtherLegGameweek(config: CupConfig, round: CupRound): number 
  */
 export function getStageGameweeks(config: CupConfig, round: CupRound): number[] {
     if (round.stage === 'league') {
-        return [...new Set(config.league.filter((gw) => !Number.isNaN(gw)))].sort((a, b) => a - b);
+        return getLeagueGameweeks(config);
     }
     if (round.stage === 'r16' || round.stage === 'qf' || round.stage === 'sf') {
-        return [...new Set(config[round.stage].filter((gw) => !Number.isNaN(gw)))];
+        return [...new Set(config[round.stage].filter(isValidGameweek))];
     }
     if (round.stage === 'final') {
-        return Number.isNaN(config.final) ? [] : [config.final];
+        return isValidGameweek(config.final) ? [config.final] : [];
     }
     return [round.gameweek];
 }

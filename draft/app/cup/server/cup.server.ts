@@ -5,7 +5,7 @@ import { now as clockNow } from '../../_shared/lib/clock';
 import type { FplFixtureData, FplTeam, GameWeekData } from '../../_shared/lib/fpl/fpl-types';
 import type { ManagerId, UserTeamsSheetData } from '../../_shared/types/league-types';
 import type { EnhancedPlayerData } from '../../_shared/types/player-types';
-import { buildGameweekOptions, getRoundForGameweek, getStageGameweeks } from '../lib/cup-config';
+import { buildGameweekOptions, getLeagueGameweeks, getRoundForGameweek, getStageGameweeks } from '../lib/cup-config';
 import { isDeadlinePassed, isSubmissionOpen } from '../lib/cup-deadlines';
 import { buildCupStageGameweeks, buildStageFixturesByTeamCode } from '../lib/cup-fixtures';
 import { buildLeagueTables } from '../lib/cup-leagues';
@@ -65,9 +65,7 @@ export function getCupPageData(input: {
 
     // Build per-league-GW deadlines and points maps once so every manager row carries
     // all league rounds without recomputing per manager.
-    const leagueGameweeks = [...new Set(cupConfig.league.filter((gw) => Number.isInteger(gw) && gw > 0))].sort(
-        (a, b) => a - b,
-    );
+    const leagueGameweeks = getLeagueGameweeks(cupConfig);
     const eventsById = new Map((input.events ?? []).map((event) => [event.fplEvent.id, event]));
     eventsById.set(gameweek, gameweekData);
     const leagueDeadlinePassedByGw = new Map<number, boolean>(
@@ -131,7 +129,7 @@ export function getCupPageData(input: {
         leagueGameweeks[0] ??
         null;
 
-    const { standings, qualifiers } = getCupStandings({ userTeams, cupConfig, submissions, pointsRows });
+    const { standings } = getCupStandings({ userTeams, cupConfig, submissions, pointsRows });
 
     // The visual of the league stage: one table per generated league. Empty
     // until an admin generates the leagues, when the page falls back to the
@@ -169,8 +167,6 @@ export function getCupPageData(input: {
         }
     }
 
-    const gameweekOptions = buildGameweekOptions(cupConfig, extraRounds);
-
     return {
         hasConfig: !!round,
         leagueGameweeks,
@@ -180,10 +176,8 @@ export function getCupPageData(input: {
         deadlinePassed,
         rows,
         standings,
-        qualifiers,
         leagueTables,
         selectedGameweek: gameweek,
-        gameweekOptions,
     };
 }
 

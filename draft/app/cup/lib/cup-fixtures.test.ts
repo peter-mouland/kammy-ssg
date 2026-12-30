@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { FplFixtureData, FplTeam, GameWeekData } from '../../_shared/lib/fpl/fpl-types';
-import { buildCupFixtures, buildCupStageGameweeks, buildStageFixturesByTeamCode } from './cup-fixtures';
+import { buildCupStageGameweeks, buildStageFixturesByTeamCode } from './cup-fixtures';
 
 const TEAMS = [
     { id: 1, code: 3, short_name: 'ARS' },
@@ -48,20 +48,6 @@ const FIXTURES = [
         team_a_score: 0,
     },
 ] as unknown as FplFixtureData[];
-
-describe('buildCupFixtures', () => {
-    it('returns only the requested gameweek, with team names resolved', () => {
-        const result = buildCupFixtures(FIXTURES, TEAMS, 24);
-        expect(result).toHaveLength(2);
-        expect(result[0]).toMatchObject({ home: 'ARS', away: 'CHE' });
-    });
-
-    it('shows scores only once a fixture has started', () => {
-        const [played, upcoming] = buildCupFixtures(FIXTURES, TEAMS, 24);
-        expect(played).toMatchObject({ homeScore: 2, awayScore: 1, finished: true });
-        expect(upcoming).toMatchObject({ homeScore: null, awayScore: null, started: false });
-    });
-});
 
 describe('buildStageFixturesByTeamCode', () => {
     it('maps non-contiguous stage gameweeks with double gameweeks and blanks per club', () => {

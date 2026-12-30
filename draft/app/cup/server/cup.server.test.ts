@@ -332,26 +332,6 @@ describe('getCupPageData league tables', () => {
         });
     });
 
-    it('sorts and deduplicates gameweekOptions when play-off extraRounds are present', () => {
-        const pageData = getCupPageData({
-            userTeams: USER_TEAMS,
-            gameweekData,
-            cupConfig: CONFIG,
-            submissions: [],
-            pointsRows: POINTS,
-            extraRounds: [
-                { stage: 'playoff', leg: 1, gameweek: 26, playersRequired: 4, twoLegged: false },
-                // Duplicate of configured GW24 should not create a duplicate option.
-                { stage: 'playoff', leg: 1, gameweek: 24, playersRequired: 4, twoLegged: false },
-            ],
-            now: new Date('2020-06-01T00:00:00Z'),
-        });
-
-        expect(pageData.gameweekOptions.map((o) => o.gameweek)).toEqual([21, 22, 24, 25, 26, 27, 28, 30, 32, 33]);
-        expect(pageData.gameweekOptions.find((o) => o.gameweek === 26)?.label).toContain('Play-off');
-        expect(pageData.gameweekOptions.find((o) => o.gameweek === 24)?.label).toContain('Round of 16');
-    });
-
     it('flags revealed autopick submissions on overview rows and league tables, but not manual or pre-deadline rows', () => {
         const revealed = getCupPageData({
             userTeams: USER_TEAMS,
@@ -475,5 +455,28 @@ describe('getCupPageData league tables', () => {
         });
 
         expect(pageData.activeLeagueGameweek).toBe(21);
+    });
+
+    it('falls back activeLeagueGameweek to the first league GW before any deadline, and null when unconfigured', () => {
+        const beforeAnyDeadline = getCupPageData({
+            userTeams: USER_TEAMS,
+            gameweekData,
+            events: [gameweekData],
+            cupConfig: { ...CONFIG, league: [21, 22] },
+            submissions: [],
+            pointsRows: [],
+            now: new Date('2020-01-01T12:00:00Z'),
+        });
+        expect(beforeAnyDeadline.activeLeagueGameweek).toBe(21);
+
+        const emptyLeague = getCupPageData({
+            userTeams: USER_TEAMS,
+            gameweekData,
+            cupConfig: { ...CONFIG, league: [] },
+            submissions: [],
+            pointsRows: [],
+            now: new Date('2020-06-01T00:00:00Z'),
+        });
+        expect(emptyLeague.activeLeagueGameweek).toBeNull();
     });
 });
