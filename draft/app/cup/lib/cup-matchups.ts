@@ -1,11 +1,12 @@
 /* Location: app/cup/lib/cup-matchups.ts */
 
 import type { ManagerId } from '../../_shared/types/league-types';
-import type { CupRevealedPick } from '../types/cup-page-types';
+import type { CupManagerRoundSummary, CupRevealedPick } from '../types/cup-page-types';
 import type { CupConfig, CupMatchup, CupRound, ProcessedCupSheetData } from '../types/cup-types';
-import { getGameweekForStage } from './cup-config';
+import { getGameweekForStage, isValidGameweek } from './cup-config';
 import { buildGameweekPointsMap, buildRevealedPicks, type PlayerPointsRow, scoreSubmission } from './cup-scoring';
 import { findCountingSubmission, isAutopickSubmission } from './cup-submission';
+import { getTeamVisibility } from './cup-visibility';
 
 export interface CupMatchupSide {
     manager: ManagerId | null;
@@ -18,10 +19,15 @@ export interface CupMatchupSide {
     picks: CupRevealedPick[] | null;
     /** True when the viewed leg's revealed team was auto-generated (rule 4.6). */
     isAutopick: boolean;
+    /** Per-leg visibility, points, revealed picks, and autopick flag in stage order (L1, L2 for two-legged; single leg for Final/Play-off). */
+    legs: CupManagerRoundSummary[];
 }
 
 export interface CupMatchupView {
     tie: number;
+    twoLegged: boolean;
+    /** Ordered gameweeks for this tie (e.g. `[24, 25]` for R16, `[33]` for Final, `[26]` for a Play-off tie). */
+    gameweeks: number[];
     home: CupMatchupSide;
     away: CupMatchupSide;
     winner: ManagerId | null;
@@ -29,10 +35,10 @@ export interface CupMatchupView {
 
 /**
  * Build the head-to-head matchups for a knockout or play-off stage: pair each
- * tie's two managers with their points (and revealed picks) for the viewed leg
- * and, for two-legged rounds, their aggregate across both legs. A side's score
- * is only shown once that leg's deadline has passed and a counting submission
- * exists — same reveal rule as the overview.
+ * tie's two managers with their per-leg summaries (`legs`), viewed-leg points
+ * and revealed picks, and (for two-legged rounds) aggregate across both legs.
+ * A leg's score and picks are only revealed once that leg's deadline has passed
+ * and a counting submission exists — same reveal rule as the league stage.
  */
 export function buildStageMatchups(input: {
     bracket: CupMatchup[];
@@ -55,47 +61,51 @@ export function buildStageMatchups(input: {
         deadlinePassedFor,
     } = input;
 
-    const legGameweeks = round.twoLegged
+    const rawLegGameweeks = round.twoLegged
         ? [getGameweekForStage(cupConfig, round.stage, 1), getGameweekForStage(cupConfig, round.stage, 2)]
         : [round.stage === 'playoff' ? round.gameweek : getGameweekForStage(cupConfig, round.stage, 1)];
+    const gameweeks = rawLegGameweeks.filter((gw): gw is number => gw !== null && isValidGameweek(gw));
 
     // One points map per leg gameweek, built once rather than per submission lookup.
-    const pointsMaps = new Map(
-        legGameweeks
-            .filter((gameweek): gameweek is number => gameweek !== null)
-            .map((gameweek) => [gameweek, buildGameweekPointsMap(pointsRows, gameweek)]),
-    );
+    const pointsMaps = new Map(gameweeks.map((gameweek) => [gameweek, buildGameweekPointsMap(pointsRows, gameweek)]));
 
-    const revealedSubmissionFor = (manager: ManagerId | null, gameweek: number | null) => {
-        if (!manager || gameweek === null || !deadlinePassedFor(gameweek)) return null;
-        return findCountingSubmission(submissions, manager, gameweek) ?? null;
-    };
-
-    const pointsFor = (manager: ManagerId | null, gameweek: number | null): number | null => {
-        const submission = revealedSubmissionFor(manager, gameweek);
-        if (!submission || gameweek === null) return null;
-        return scoreSubmission(submission.players, pointsMaps.get(gameweek) ?? new Map());
-    };
-
-    const aggregateFor = (manager: ManagerId | null): number | null => {
-        if (!manager || !round.twoLegged) return null;
-        const legScores = legGameweeks.map((gameweek) => pointsFor(manager, gameweek));
-        if (legScores.some((score) => score === null)) return null; // both legs must be revealed
-        return legScores.reduce<number>((total, score) => total + (score ?? 0), 0);
+    const buildLegSummary = (manager: ManagerId | null, gameweek: number): CupManagerRoundSummary => {
+        if (!manager) {
+            return { gameweek, visibility: 'not_submitted', points: null, picks: null, isAutopick: false };
+        }
+        const submission = findCountingSubmission(submissions, manager, gameweek);
+        const visibility = getTeamVisibility({
+            hasSubmission: !!submission,
+            deadlinePassed: deadlinePassedFor(gameweek),
+            subsConfirmed: !!submission,
+        });
+        const revealed = visibility === 'revealed' && submission;
+        const legPoints = pointsMaps.get(gameweek) ?? new Map<number, number>();
+        return {
+            gameweek,
+            visibility,
+            points: revealed ? scoreSubmission(submission.players, legPoints) : null,
+            picks: revealed ? buildRevealedPicks(submission.players, playerNameByCode, legPoints) : null,
+            isAutopick: revealed ? isAutopickSubmission(submission) : false,
+        };
     };
 
     const side = (manager: ManagerId | null): CupMatchupSide => {
-        const revealedSubmission = revealedSubmissionFor(manager, round.gameweek);
-        const legPoints = pointsMaps.get(round.gameweek) ?? new Map<number, number>();
+        const legs = gameweeks.map((gameweek) => buildLegSummary(manager, gameweek));
+        const viewedLeg = legs.find((leg) => leg.gameweek === round.gameweek) ?? legs[0];
+        const aggregate =
+            manager && round.twoLegged && legs.length === 2 && legs.every((leg) => leg.points !== null)
+                ? legs.reduce((total, leg) => total + (leg.points ?? 0), 0)
+                : null;
+
         return {
             manager,
             name: manager ? (userNameById.get(manager) ?? manager) : 'BYE',
-            points: revealedSubmission ? scoreSubmission(revealedSubmission.players, legPoints) : null,
-            aggregate: aggregateFor(manager),
-            picks: revealedSubmission
-                ? buildRevealedPicks(revealedSubmission.players, playerNameByCode, legPoints)
-                : null,
-            isAutopick: revealedSubmission ? isAutopickSubmission(revealedSubmission) : false,
+            points: viewedLeg?.points ?? null,
+            aggregate,
+            picks: viewedLeg?.picks ?? null,
+            isAutopick: viewedLeg?.isAutopick ?? false,
+            legs,
         };
     };
 
@@ -107,6 +117,8 @@ export function buildStageMatchups(input: {
         )
         .map((matchup) => ({
             tie: matchup.tie,
+            twoLegged: round.twoLegged,
+            gameweeks,
             home: side(matchup.home),
             away: side(matchup.away),
             winner: matchup.winner ?? null,
