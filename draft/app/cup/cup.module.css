@@ -3,7 +3,7 @@
 .page {
     max-width: 900px;
     margin: 0 auto;
-    padding: var(--spacing-4);
+    padding: var(--spacing-3);
 }
 
 .headerActions {
@@ -15,32 +15,13 @@
     gap: var(--spacing-3);
 }
 
-.selector {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-2);
-}
-
-.selectorLabel {
-    font-size: var(--font-sm);
-    font-weight: var(--font-weight-medium);
-    color: var(--color-gray-600);
-}
-
-.select {
-    padding: var(--spacing-2);
-    border: 1px solid var(--color-gray-300);
-    border-radius: var(--radius-sm);
-    font-size: var(--font-sm);
-    background-color: var(--color-white);
-}
-
 .submitLink {
     display: inline-block;
     padding: var(--spacing-2) var(--spacing-4);
     border-radius: var(--radius-md);
     background-color: var(--color-primary);
     color: var(--color-white);
+    font-size: var(--font-sm);
     font-weight: var(--font-weight-semibold);
     text-decoration: none;
     transition: background-color var(--transition-fast);
@@ -48,6 +29,48 @@
 
 .submitLink:hover {
     background-color: var(--color-primary-hover);
+}
+
+.stageTabs {
+    display: flex;
+    gap: var(--spacing-1);
+    margin-bottom: var(--spacing-4);
+    border-bottom: 1px solid var(--color-gray-200);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.stageTabs::-webkit-scrollbar {
+    display: none;
+}
+
+.stageTab {
+    padding: var(--spacing-2) var(--spacing-3);
+    border: none;
+    border-bottom: 2px solid transparent;
+    background-color: transparent;
+    color: var(--color-gray-600);
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-medium);
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        color var(--transition-fast),
+        border-color var(--transition-fast);
+}
+
+.stageTab:hover {
+    color: var(--color-gray-900);
+}
+
+.stageTabActive {
+    border-bottom-color: var(--color-primary);
+    color: var(--color-primary-hover);
+    font-weight: var(--font-weight-semibold);
+}
+
+.stageTabPending {
+    color: var(--color-gray-400);
 }
 
 .notice {
@@ -58,52 +81,304 @@
     font-size: var(--font-sm);
 }
 
-.table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--font-sm);
+.leagueStage {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-4);
 }
 
-.headerCell {
-    padding: var(--spacing-2);
-    border-bottom: 2px solid var(--color-gray-200);
-    color: var(--color-gray-600);
+.leagueToolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+}
+
+.toolbarHint {
+    color: var(--color-gray-500);
+    font-size: var(--font-xs);
+}
+
+.toolbarButton {
+    padding: var(--spacing-1) var(--spacing-3);
+    border: 1px solid var(--color-gray-300);
+    border-radius: var(--radius-md);
+    background-color: var(--color-white);
+    color: var(--color-gray-700);
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+    transition:
+        background-color var(--transition-fast),
+        border-color var(--transition-fast);
+}
+
+.toolbarButton:hover {
+    background-color: var(--color-gray-50);
+    border-color: var(--color-gray-400);
+}
+
+.leagueCard {
+    border: 1px solid var(--color-gray-200);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-white);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+}
+
+.leagueCardHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+    padding: var(--spacing-2) var(--spacing-3);
+    background-color: var(--color-gray-50);
+    border-bottom: 1px solid var(--color-gray-200);
+}
+
+.leagueCardTitle {
+    margin: 0;
+    font-size: var(--font-base);
     font-weight: var(--font-weight-semibold);
-    text-align: left;
-}
-
-.cell {
-    padding: var(--spacing-2);
-    border-bottom: 1px solid var(--color-gray-100);
     color: var(--color-gray-900);
 }
 
-.managerName {
+.scoreColumns {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-1);
+    flex-shrink: 0;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.gwCol {
+    width: var(--spacing-10);
+}
+
+.totalCol {
+    width: var(--spacing-10);
+}
+
+.colHeader {
+    color: var(--color-gray-500);
+    font-size: var(--font-xs);
     font-weight: var(--font-weight-medium);
+}
+
+.colHeaderActive {
+    color: var(--color-gray-900);
+    font-weight: var(--font-weight-semibold);
+}
+
+.leagueList {
+    display: flex;
+    flex-direction: column;
+}
+
+.leagueItem {
+    border-bottom: 1px solid var(--color-gray-100);
+}
+
+.leagueItem:last-child {
+    border-bottom: none;
+}
+
+.leagueItemSelected {
+    border-left: 3px solid var(--color-primary);
+    background-color: var(--color-info-light);
+}
+
+.managerRowButton {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+    width: 100%;
+    padding: var(--spacing-3);
+    border: none;
+    background-color: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--transition-fast);
+}
+
+.managerRowButton:hover {
+    background-color: var(--color-gray-50);
+}
+
+.managerIdentity {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    min-width: 0;
+}
+
+.leaguePos {
+    width: var(--spacing-5);
+    flex-shrink: 0;
+    color: var(--color-gray-500);
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+    font-variant-numeric: tabular-nums;
+}
+
+.managerText {
+    min-width: 0;
+}
+
+.managerNameLine {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-1);
+    min-width: 0;
+}
+
+.managerName {
+    color: var(--color-gray-900);
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-semibold);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .teamName {
     display: block;
     color: var(--color-gray-500);
     font-size: var(--font-xs);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.revealedCell {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-1);
+.chevron {
+    color: var(--color-gray-400);
+    font-size: var(--font-xs);
+    flex-shrink: 0;
 }
 
-.revealedHeader {
+.youBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 var(--spacing-1);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-primary-light);
+    color: var(--color-primary-hover);
+    font-size: var(--font-2xs);
+    font-weight: var(--font-weight-semibold);
+    white-space: nowrap;
+}
+
+.dqBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 var(--spacing-1);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-error-light);
+    color: var(--color-error-text);
+    font-size: var(--font-2xs);
+    font-weight: var(--font-weight-semibold);
+    white-space: nowrap;
+}
+
+.scoreValue {
+    color: var(--color-gray-600);
+    font-size: var(--font-xs);
+}
+
+.scoreActive {
+    color: var(--color-gray-900);
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-semibold);
+}
+
+.scoreHidden {
+    color: var(--color-gray-500);
+    font-size: var(--font-xs);
+}
+
+.scoreMuted {
+    color: var(--color-gray-400);
+    font-size: var(--font-xs);
+}
+
+.totalPoints {
+    color: var(--color-gray-900);
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-bold);
+}
+
+.inlinePicksStrip {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--spacing-2);
+    padding: 0 var(--spacing-3) var(--spacing-3) var(--spacing-3);
 }
 
-.revealed {
-    color: var(--color-success-text);
+.expandedPanel {
+    display: flex;
+    flex-direction: column;
+    padding: var(--spacing-1) var(--spacing-3) var(--spacing-3) var(--spacing-3);
+    background-color: var(--color-gray-50);
+    border-top: 1px solid var(--color-gray-200);
+}
+
+.roundRow {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-1);
+    padding: var(--spacing-2) 0;
+    border-bottom: 1px solid var(--color-gray-200);
+}
+
+.roundRow:last-child {
+    border-bottom: none;
+}
+
+.roundHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+}
+
+.roundTitleGroup {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+}
+
+.roundLabel {
+    color: var(--color-gray-900);
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-semibold);
+}
+
+.roundLabelMuted {
+    color: var(--color-gray-500);
+    font-size: var(--font-xs);
     font-weight: var(--font-weight-medium);
+}
+
+.roundPoints {
+    color: var(--color-success-text);
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-semibold);
+    font-variant-numeric: tabular-nums;
+}
+
+.roundStatusHidden {
+    color: var(--color-gray-600);
+    font-size: var(--font-xs);
+}
+
+.roundStatusMuted {
+    color: var(--color-gray-400);
+    font-size: var(--font-xs);
 }
 
 .autopickBadge {
@@ -114,8 +389,89 @@
     border-radius: var(--radius-sm);
     background-color: var(--color-warning-light);
     color: var(--color-warning-text);
+    font-size: var(--font-2xs);
+    font-weight: var(--font-weight-medium);
+    white-space: nowrap;
+}
+
+.pickChips {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--spacing-1);
+}
+
+.pickChip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+    padding: var(--spacing-1) var(--spacing-2);
+    border: 1px solid var(--color-gray-200);
+    border-radius: var(--radius-md);
+    background-color: var(--color-white);
+    font-size: var(--font-xs);
+    white-space: nowrap;
+}
+
+.pickLabel {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pickRank {
+    color: var(--color-gray-500);
+}
+
+.pickName {
+    color: var(--color-gray-900);
+    font-weight: var(--font-weight-medium);
+}
+
+.pickPoints {
+    color: var(--color-gray-900);
+    font-weight: var(--font-weight-semibold);
+    font-variant-numeric: tabular-nums;
+}
+
+.pickPointsZero {
+    color: var(--color-gray-500);
+}
+
+.knockoutStage {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-3);
+}
+
+.legSwitcher {
+    display: inline-flex;
+    align-self: flex-start;
+    gap: var(--spacing-1);
+    padding: var(--spacing-1);
+    border: 1px solid var(--color-gray-200);
+    border-radius: var(--radius-md);
+    background-color: var(--color-gray-50);
+}
+
+.legButton {
+    padding: var(--spacing-1) var(--spacing-3);
+    border: none;
+    border-radius: var(--radius-sm);
+    background-color: transparent;
+    color: var(--color-gray-600);
     font-size: var(--font-xs);
     font-weight: var(--font-weight-medium);
+    cursor: pointer;
+}
+
+.legButtonActive {
+    background-color: var(--color-white);
+    color: var(--color-primary-hover);
+    font-weight: var(--font-weight-semibold);
+    box-shadow: var(--shadow-sm);
 }
 
 .revealedPicks {
@@ -137,14 +493,6 @@
     font-variant-numeric: tabular-nums;
 }
 
-.hidden {
-    color: var(--color-gray-500);
-}
-
-.pending {
-    color: var(--color-gray-400);
-}
-
 .matchupList {
     list-style: none;
     margin: 0;
@@ -160,7 +508,9 @@
     gap: var(--spacing-2);
     padding: var(--spacing-3);
     border: 1px solid var(--color-gray-200);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-white);
+    box-shadow: var(--shadow-sm);
 }
 
 .matchup {
@@ -229,42 +579,41 @@
     color: var(--color-gray-400);
 }
 
-.qualifiers {
-    margin-top: var(--spacing-8);
-}
+@media (min-width: 461px) {
+    .page {
+        padding: var(--spacing-4);
+    }
 
-.sectionTitle {
-    margin: 0 0 var(--spacing-3) 0;
-    font-size: var(--font-lg);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-gray-900);
-}
+    .leagueCardHeader {
+        padding: var(--spacing-2) var(--spacing-4);
+    }
 
-.qualifierList {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: var(--spacing-1);
-}
+    .managerRowButton {
+        padding: var(--spacing-3) var(--spacing-4);
+    }
 
-.qualifierItem {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-2);
-    padding: var(--spacing-2);
-    border-radius: var(--radius-sm);
-    background-color: var(--color-gray-50);
-}
+    .scoreColumns {
+        gap: var(--spacing-2);
+    }
 
-.qualifierRank {
-    min-width: var(--spacing-6);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-primary);
-}
+    .gwCol {
+        width: var(--spacing-12);
+    }
 
-.qualifierName {
-    font-weight: var(--font-weight-medium);
-    color: var(--color-gray-900);
+    .totalCol {
+        width: var(--spacing-12);
+    }
+
+    .inlinePicksStrip {
+        padding: 0 var(--spacing-4) var(--spacing-3) var(--spacing-10);
+    }
+
+    .expandedPanel {
+        padding: var(--spacing-1) var(--spacing-4) var(--spacing-3) var(--spacing-10);
+    }
+
+    .pickChips {
+        display: flex;
+        flex-wrap: wrap;
+    }
 }

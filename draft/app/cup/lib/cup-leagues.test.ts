@@ -135,4 +135,26 @@ describe('buildLeagueTables', () => {
         expect(tables[0]?.entries.find((e) => e.manager === 'ann')?.isAutopick).toBe(true);
         expect(tables[0]?.entries.find((e) => e.manager === 'bob')?.isAutopick).toBe(false);
     });
+
+    it('carries per-gameweek rounds onto league entries and defaults to an empty array', () => {
+        const infoWithRounds = new Map<string, LeagueManagerInfo>(managerInfo);
+        const annRounds = [
+            {
+                gameweek: 21,
+                visibility: 'revealed' as const,
+                points: 18,
+                picks: [{ code: 101, name: 'Salah', points: 18 }],
+                isAutopick: true,
+            },
+        ];
+        infoWithRounds.set('ann', {
+            userName: 'Ann',
+            teamName: 'Ann FC',
+            visibility: 'revealed',
+            rounds: annRounds,
+        });
+        const tables = buildLeagueTables({ leagues: [['ann', 'bob']], standings, managerInfo: infoWithRounds });
+        expect(tables[0]?.entries.find((e) => e.manager === 'ann')?.rounds).toEqual(annRounds);
+        expect(tables[0]?.entries.find((e) => e.manager === 'bob')?.rounds).toEqual([]);
+    });
 });

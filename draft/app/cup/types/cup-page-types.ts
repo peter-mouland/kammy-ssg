@@ -1,20 +1,41 @@
 /* Location: app/cup/types/cup-page-types.ts */
 
 import type { DivisionId, ManagerId, UserTeamsSheetData } from '../../_shared/types/league-types';
-import type { CupFixture, CupStageFixturesByTeamCode, CupStageGameweekInfo } from '../lib/cup-fixtures';
+import type { CupStageFixturesByTeamCode, CupStageGameweekInfo } from '../lib/cup-fixtures';
 import type { CupLeagueTable } from '../lib/cup-leagues';
 import type { CupMatchupView } from '../lib/cup-matchups';
 import type { CupPointsSummary } from '../lib/cup-scoring';
 import type { CupCatalogPlayer, CupSquadPlayer } from '../lib/cup-squad';
 import type { CupStanding } from '../lib/cup-standings';
 import type { CupTeamVisibility } from '../lib/cup-visibility';
-import type { CupConfig, CupMatchup, CupRound } from './cup-types';
+import type { CupConfig, CupMatchup, CupRound, CupStageId } from './cup-types';
 
 /** A single revealed player pick with resolved display name and gameweek points. */
 export interface CupRevealedPick {
     code: number;
     name: string;
     points: number;
+}
+
+/** One manager's submission state and revealed picks for a single league gameweek. */
+export interface CupManagerRoundSummary {
+    gameweek: number;
+    visibility: CupTeamVisibility;
+    /** Points scored in this gameweek — only populated when revealed. */
+    points: number | null;
+    /** Resolved player picks in rank order — only populated when revealed. */
+    picks: CupRevealedPick[] | null;
+    /** True when this gameweek's revealed counting submission was auto-generated (rule 4.6). */
+    isAutopick: boolean;
+}
+
+/** Top-level stage tab shown on the persistent `/cup` page. */
+export interface CupStageTab {
+    stage: CupStageId;
+    label: string;
+    gameweeks: number[];
+    /** True for the league stage and for knockout/play-off stages that have at least one tie drawn. */
+    hasDraw: boolean;
 }
 
 /** One manager's row in the cup overview for the current round. */
@@ -31,6 +52,8 @@ export interface CupOverviewRow {
     points: number | null;
     /** True when the revealed counting submission was auto-generated (rule 4.6). */
     isAutopick: boolean;
+    /** Per-gameweek breakdown across all configured league-stage gameweeks. */
+    rounds: CupManagerRoundSummary[];
 }
 
 /** A qualifier for the knockout stage — a manager and their league rank. */
@@ -48,6 +71,14 @@ export interface CupGameweekOption {
 
 export interface CupPageData {
     hasConfig: boolean;
+    /** Currently active stage tab on `/cup` (`league` by default during the league stage). */
+    activeStage: CupStageId | null;
+    /** Ordered stage tabs for the cup navigation bar. */
+    stageTabs: CupStageTab[];
+    /** Configured league-stage gameweeks in ascending order (columns of the persistent league tables). */
+    leagueGameweeks: number[];
+    /** Highlighted league gameweek (latest revealed, or first configured when none revealed yet). */
+    activeLeagueGameweek: number | null;
     round: CupRound | null;
     gameweek: number;
     deadlinePassed: boolean;
@@ -60,8 +91,6 @@ export interface CupPageData {
     /** The gameweek being viewed, and all selectable cup gameweeks. */
     selectedGameweek: number;
     gameweekOptions: CupGameweekOption[];
-    /** Real-world fixtures for the viewed gameweek. */
-    fixtures: CupFixture[];
     /** Head-to-head matchups for the viewed knockout or play-off stage (empty for the league stage). */
     stageMatchups: CupMatchupView[];
     /** Manager selection (shared cup header). */

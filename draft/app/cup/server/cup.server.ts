@@ -25,18 +25,26 @@ import {
     latestCountingSubmissions,
 } from '../lib/cup-submission';
 import { getTeamVisibility } from '../lib/cup-visibility';
-import type { CupOverviewRow, CupPageData, CupQualifier, CupSubmitPageData } from '../types/cup-page-types';
+import type {
+    CupManagerRoundSummary,
+    CupOverviewRow,
+    CupPageData,
+    CupQualifier,
+    CupSubmitPageData,
+} from '../types/cup-page-types';
 import type { CupConfig, CupRound, ProcessedCupSheetData } from '../types/cup-types';
 import { getProjectedCupSquad } from './cup-squad.server';
 
 /**
  * Build the cross-division cup overview for the current gameweek's round: every
  * manager with their team's visibility (hidden until deadline), revealed picks,
- * league tables, and overall standings.
+ * per-gameweek league breakdown, league tables, and overall standings.
  */
 export function getCupPageData(input: {
     userTeams: UserTeamsSheetData[];
     gameweekData: GameWeekData;
+    /** Full season events so each league gameweek computes its own deadline reveal independently. */
+    events?: GameWeekData[];
     cupConfig: CupConfig;
     submissions: ProcessedCupSheetData[];
     pointsRows: PlayerPointsRow[];
@@ -45,7 +53,7 @@ export function getCupPageData(input: {
     /** Rounds outside the config, e.g. play-off ties on the bracket. */
     extraRounds?: CupRound[];
     now?: Date;
-}): Omit<CupPageData, 'bracket' | 'fixtures' | 'stageMatchups' | 'userTeams' | 'selectedUserId'> {
+}): Omit<CupPageData, 'activeStage' | 'stageTabs' | 'bracket' | 'stageMatchups' | 'userTeams' | 'selectedUserId'> {
     const { userTeams, gameweekData, cupConfig, submissions, pointsRows } = input;
     const extraRounds = input.extraRounds ?? [];
     const now = input.now ?? clockNow();
@@ -55,6 +63,23 @@ export function getCupPageData(input: {
     const currentPoints = buildGameweekPointsMap(pointsRows, gameweek);
     const playerNameByCode = input.playerNameByCode ?? buildPlayerNameMap(pointsRows);
 
+    // Build per-league-GW deadlines and points maps once so every manager row carries
+    // all league rounds without recomputing per manager.
+    const leagueGameweeks = [...new Set(cupConfig.league.filter((gw) => Number.isInteger(gw) && gw > 0))].sort(
+        (a, b) => a - b,
+    );
+    const eventsById = new Map((input.events ?? []).map((event) => [event.fplEvent.id, event]));
+    eventsById.set(gameweek, gameweekData);
+    const leagueDeadlinePassedByGw = new Map<number, boolean>(
+        leagueGameweeks.map((gw) => {
+            const event = eventsById.get(gw);
+            return [gw, event ? isDeadlinePassed(event, now) : false];
+        }),
+    );
+    const leaguePointsByGw = new Map<number, Map<number, number>>(
+        leagueGameweeks.map((gw) => [gw, gw === gameweek ? currentPoints : buildGameweekPointsMap(pointsRows, gw)]),
+    );
+
     const rows: CupOverviewRow[] = userTeams.map((team) => {
         const submission = findCountingSubmission(submissions, team.userId, gameweek);
         const visibility = getTeamVisibility({
@@ -63,6 +88,25 @@ export function getCupPageData(input: {
             subsConfirmed: !!submission,
         });
         const revealed = visibility === 'revealed' && submission;
+
+        const rounds: CupManagerRoundSummary[] = leagueGameweeks.map((gw) => {
+            const gwSub = findCountingSubmission(submissions, team.userId, gw);
+            const gwVisibility = getTeamVisibility({
+                hasSubmission: !!gwSub,
+                deadlinePassed: leagueDeadlinePassedByGw.get(gw) ?? false,
+                subsConfirmed: !!gwSub,
+            });
+            const gwRevealed = gwVisibility === 'revealed' && gwSub;
+            const gwPointsMap = leaguePointsByGw.get(gw) ?? new Map<number, number>();
+            return {
+                gameweek: gw,
+                visibility: gwVisibility,
+                points: gwRevealed ? scoreSubmission(gwSub.players, gwPointsMap) : null,
+                picks: gwRevealed ? buildRevealedPicks(gwSub.players, playerNameByCode, gwPointsMap) : null,
+                isAutopick: gwRevealed ? isAutopickSubmission(gwSub) : false,
+            };
+        });
+
         return {
             manager: team.userId,
             userName: team.userName,
@@ -73,8 +117,19 @@ export function getCupPageData(input: {
             picks: revealed ? buildRevealedPicks(submission.players, playerNameByCode, currentPoints) : null,
             points: revealed ? scoreSubmission(submission.players, currentPoints) : null,
             isAutopick: revealed ? isAutopickSubmission(submission) : false,
+            rounds,
         };
     });
+
+    const revealedWithPicks = leagueGameweeks.filter((gw) =>
+        rows.some((row) => row.rounds.some((r) => r.gameweek === gw && r.picks && r.picks.length > 0)),
+    );
+    const revealedLeagueGws = leagueGameweeks.filter((gw) => leagueDeadlinePassedByGw.get(gw));
+    const activeLeagueGameweek =
+        revealedWithPicks[revealedWithPicks.length - 1] ??
+        revealedLeagueGws[revealedLeagueGws.length - 1] ??
+        leagueGameweeks[0] ??
+        null;
 
     const { standings, qualifiers } = getCupStandings({ userTeams, cupConfig, submissions, pointsRows });
 
@@ -91,6 +146,7 @@ export function getCupPageData(input: {
                 points: row.points,
                 picks: row.picks,
                 isAutopick: row.isAutopick,
+                rounds: row.rounds,
             },
         ]),
     );
@@ -117,6 +173,8 @@ export function getCupPageData(input: {
 
     return {
         hasConfig: !!round,
+        leagueGameweeks,
+        activeLeagueGameweek,
         round,
         gameweek,
         deadlinePassed,

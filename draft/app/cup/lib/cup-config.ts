@@ -1,8 +1,8 @@
-import type { CupConfigRow } from '../../_shared/types/sheets-types';
 /* Location: app/cup/lib/cup-config.ts */
 
-import type { CupGameweekOption } from '../types/cup-page-types';
-import type { CupConfig, CupRound, CupStageId } from '../types/cup-types';
+import type { CupConfigRow } from '../../_shared/types/sheets-types';
+import type { CupGameweekOption, CupStageTab } from '../types/cup-page-types';
+import type { CupConfig, CupMatchup, CupRound, CupStageId } from '../types/cup-types';
 import { CUP_STAGES } from './cup-rules';
 
 const TWO_LEGGED_STAGES = ['r16', 'qf', 'sf'] as const;
@@ -78,6 +78,56 @@ export function buildGameweekOptions(cupConfig: CupConfig, extraRounds: CupRound
         }
     }
     return [...byGameweek.values()].sort((a, b) => a.gameweek - b.gameweek);
+}
+
+const VALID_GW = (gameweek: number) => Number.isInteger(gameweek) && gameweek > 0;
+
+/**
+ * Ordered stage tabs for the persistent `/cup` navigation bar: League Stage,
+ * configured knockout stages (R16, QF, SF, Final), and Play-off when play-off
+ * ties exist on the bracket.
+ */
+export function buildCupStageTabs(cupConfig: CupConfig, bracket: CupMatchup[] = []): CupStageTab[] {
+    const tabs: CupStageTab[] = [];
+    const leagueGws = [...new Set(cupConfig.league.filter(VALID_GW))].sort((a, b) => a - b);
+    if (leagueGws.length > 0) {
+        tabs.push({ stage: 'league', label: CUP_STAGES.league.label, gameweeks: leagueGws, hasDraw: true });
+    }
+
+    for (const stage of TWO_LEGGED_STAGES) {
+        const gws = [...new Set(cupConfig[stage].filter(VALID_GW))];
+        if (gws.length > 0) {
+            tabs.push({
+                stage,
+                label: CUP_STAGES[stage].label,
+                gameweeks: gws,
+                hasDraw: bracket.some((matchup) => matchup.stage === stage),
+            });
+        }
+    }
+
+    if (VALID_GW(cupConfig.final)) {
+        tabs.push({
+            stage: 'final',
+            label: CUP_STAGES.final.label,
+            gameweeks: [cupConfig.final],
+            hasDraw: bracket.some((matchup) => matchup.stage === 'final'),
+        });
+    }
+
+    const playoffGws = [
+        ...new Set(
+            bracket
+                .filter((matchup) => matchup.stage === 'playoff' && matchup.gameweek !== undefined)
+                .map((matchup) => matchup.gameweek as number)
+                .filter(VALID_GW),
+        ),
+    ].sort((a, b) => a - b);
+    if (playoffGws.length > 0) {
+        tabs.push({ stage: 'playoff', label: CUP_STAGES.playoff.label, gameweeks: playoffGws, hasDraw: true });
+    }
+
+    return tabs;
 }
 
 /**

@@ -1,7 +1,7 @@
 /* Location: app/cup/lib/cup-leagues.ts */
 
 import type { ManagerId } from '../../_shared/types/league-types';
-import type { CupRevealedPick } from '../types/cup-page-types';
+import type { CupManagerRoundSummary, CupRevealedPick } from '../types/cup-page-types';
 import type { CupStanding } from './cup-standings';
 import type { CupTeamVisibility } from './cup-visibility';
 import { fisherYatesShuffle } from './knockout';
@@ -64,6 +64,8 @@ export interface CupLeagueTableEntry {
     visibility: CupTeamVisibility;
     /** True when this gameweek's revealed team was auto-generated (rule 4.6). */
     isAutopick: boolean;
+    /** Per-gameweek breakdown across all configured league-stage gameweeks. */
+    rounds: CupManagerRoundSummary[];
 }
 
 export interface CupLeagueTable {
@@ -81,6 +83,8 @@ export interface LeagueManagerInfo {
     picks?: CupRevealedPick[] | null;
     /** True when this gameweek's revealed team was auto-generated. */
     isAutopick?: boolean;
+    /** Per-gameweek breakdown across all configured league-stage gameweeks. */
+    rounds?: CupManagerRoundSummary[];
 }
 
 /**
@@ -113,6 +117,7 @@ export function buildLeagueTables(input: {
                     disqualified: standing?.disqualified ?? false,
                     visibility: info.visibility,
                     isAutopick: info.isAutopick ?? false,
+                    rounds: info.rounds ?? [],
                 };
             })
             .filter((entry): entry is CupLeagueTableEntry => entry !== null)

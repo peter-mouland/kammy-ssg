@@ -382,4 +382,98 @@ describe('getCupPageData league tables', () => {
         expect(beforeDeadline.rows.find((row) => row.manager === 'ann')?.isAutopick).toBe(false);
         expect(beforeDeadline.leagueTables[0]?.entries.find((e) => e.manager === 'ann')?.isAutopick).toBe(false);
     });
+
+    it('builds per-gameweek league rounds using each gameweek deadline and forwards them to rows and league tables', () => {
+        const gw21Closed = {
+            fplEvent: { id: 21, deadline_time: '2020-01-02T00:00:00Z', finished: true },
+            start: new Date('2020-01-01T00:00:00Z'),
+            end: new Date('2020-01-02T00:00:00Z'),
+        } as unknown as GameWeekData;
+        const gw22Open = {
+            fplEvent: { id: 22, deadline_time: '2020-08-01T00:00:00Z', finished: false },
+            start: new Date('2020-01-02T00:00:00Z'),
+            end: new Date('2020-08-01T00:00:00Z'),
+        } as unknown as GameWeekData;
+
+        const pageData = getCupPageData({
+            userTeams: USER_TEAMS,
+            gameweekData: gw22Open,
+            events: [gw21Closed, gw22Open],
+            cupConfig: { ...CONFIG, league: [21, 22], leagues: [['ann', 'bob']] },
+            submissions: [
+                submission('ann', [1], { gameweek: 21, submittedByAdmin: true, adminReason: 'autopick' }),
+                submission('ann', [2], { gameweek: 22, submittedByAdmin: true, adminReason: 'autopick' }),
+                submission('bob', [2], { gameweek: 21 }),
+            ],
+            pointsRows: [
+                { playerCode: 1, webName: 'Salah', 'gw-21': 10, 'gw-22': 5 },
+                { playerCode: 2, webName: 'Saka', 'gw-21': 6, 'gw-22': 8 },
+            ],
+            now: new Date('2020-06-01T00:00:00Z'),
+        });
+
+        expect(pageData.leagueGameweeks).toEqual([21, 22]);
+        expect(pageData.activeLeagueGameweek).toBe(21);
+
+        const annEntry = pageData.leagueTables[0]?.entries.find((entry) => entry.manager === 'ann');
+        expect(annEntry?.rounds).toEqual([
+            {
+                gameweek: 21,
+                visibility: 'revealed',
+                points: 10,
+                picks: [{ code: 1, name: 'Salah', points: 10 }],
+                isAutopick: true,
+            },
+            {
+                gameweek: 22,
+                visibility: 'submitted_hidden',
+                points: null,
+                picks: null,
+                isAutopick: false,
+            },
+        ]);
+
+        const bobRow = pageData.rows.find((row) => row.manager === 'bob');
+        expect(bobRow?.rounds).toEqual([
+            {
+                gameweek: 21,
+                visibility: 'revealed',
+                points: 6,
+                picks: [{ code: 2, name: 'Saka', points: 6 }],
+                isAutopick: false,
+            },
+            {
+                gameweek: 22,
+                visibility: 'not_submitted',
+                points: null,
+                picks: null,
+                isAutopick: false,
+            },
+        ]);
+    });
+
+    it('prefers the latest revealed league gameweek that has picks when later deadlines have no submissions yet', () => {
+        const gw21Closed = {
+            fplEvent: { id: 21, deadline_time: '2020-01-02T00:00:00Z', finished: true },
+            start: new Date('2020-01-01T00:00:00Z'),
+            end: new Date('2020-01-02T00:00:00Z'),
+        } as unknown as GameWeekData;
+        const gw22Closed = {
+            fplEvent: { id: 22, deadline_time: '2020-01-09T00:00:00Z', finished: true },
+            start: new Date('2020-01-02T00:00:00Z'),
+            end: new Date('2020-01-09T00:00:00Z'),
+        } as unknown as GameWeekData;
+
+        const pageData = getCupPageData({
+            userTeams: USER_TEAMS,
+            gameweekData: gw21Closed,
+            events: [gw21Closed, gw22Closed],
+            cupConfig: { ...CONFIG, league: [21, 22] },
+            submissions: [submission('ann', [1], { gameweek: 21 })],
+            pointsRows: [{ playerCode: 1, webName: 'Salah', 'gw-21': 10 }],
+            now: new Date('2020-06-01T00:00:00Z'),
+        });
+
+        expect(pageData.activeLeagueGameweek).toBe(21);
+    });
 });
