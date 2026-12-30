@@ -9,6 +9,7 @@ import { buildGameweekOptions, getLeagueGameweeks, getRoundForGameweek, getStage
 import { isDeadlinePassed, isSubmissionOpen } from '../lib/cup-deadlines';
 import { buildCupStageGameweeks, buildStageFixturesByTeamCode } from '../lib/cup-fixtures';
 import { buildLeagueTables } from '../lib/cup-leagues';
+import { buildManagerRoundSummary } from '../lib/cup-matchups';
 import {
     buildGameweekPointsMap,
     buildPlayerNameMap,
@@ -87,23 +88,16 @@ export function getCupPageData(input: {
         });
         const revealed = visibility === 'revealed' && submission;
 
-        const rounds: CupManagerRoundSummary[] = leagueGameweeks.map((gw) => {
-            const gwSub = findCountingSubmission(submissions, team.userId, gw);
-            const gwVisibility = getTeamVisibility({
-                hasSubmission: !!gwSub,
-                deadlinePassed: leagueDeadlinePassedByGw.get(gw) ?? false,
-                subsConfirmed: !!gwSub,
-            });
-            const gwRevealed = gwVisibility === 'revealed' && gwSub;
-            const gwPointsMap = leaguePointsByGw.get(gw) ?? new Map<number, number>();
-            return {
+        const rounds: CupManagerRoundSummary[] = leagueGameweeks.map((gw) =>
+            buildManagerRoundSummary({
+                manager: team.userId,
                 gameweek: gw,
-                visibility: gwVisibility,
-                points: gwRevealed ? scoreSubmission(gwSub.players, gwPointsMap) : null,
-                picks: gwRevealed ? buildRevealedPicks(gwSub.players, playerNameByCode, gwPointsMap) : null,
-                isAutopick: gwRevealed ? isAutopickSubmission(gwSub) : false,
-            };
-        });
+                submissions,
+                deadlinePassed: leagueDeadlinePassedByGw.get(gw) ?? false,
+                pointsMap: leaguePointsByGw.get(gw) ?? new Map<number, number>(),
+                playerNameByCode,
+            }),
+        );
 
         return {
             manager: team.userId,

@@ -83,7 +83,7 @@
     gap: var(--spacing-4);
 }
 
-.leagueToolbar {
+.stageToolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -490,9 +490,7 @@
 }
 
 .tieCardSelected {
-    box-shadow:
-        inset 3px 0 0 var(--color-primary),
-        var(--shadow-sm);
+    border-left: 3px solid var(--color-primary);
 }
 
 .tieCardHeader {

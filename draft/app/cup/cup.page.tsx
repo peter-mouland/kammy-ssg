@@ -7,7 +7,7 @@ import { SelectUser } from '../_shared/components/select-user';
 import { setUserSelection } from '../_shared/features/user-selection/user-selection.utils';
 import styles from './cup.module.css';
 import { buildLeagueTables, type CupLeagueTable } from './lib/cup-leagues';
-import type { CupMatchupSide, CupMatchupView } from './lib/cup-matchups';
+import { type CupMatchupSide, type CupMatchupView, tieAggregateScore } from './lib/cup-matchups';
 import { CUP_STAGES } from './lib/cup-rules';
 import type { CupManagerRoundSummary, CupPageData, CupRevealedPick, CupStageTab } from './types/cup-page-types';
 import type { CupStageId } from './types/cup-types';
@@ -317,7 +317,7 @@ function LeagueStageView({ data }: { data: CupPageData }) {
                 </p>
             )}
 
-            <div className={styles.leagueToolbar}>
+            <div className={styles.stageToolbar}>
                 <span className={styles.toolbarHint}>Click any manager to see all gameweeks &amp; picks</span>
                 {hasRevealedActiveGw && activeGw !== null && (
                     <button
@@ -347,21 +347,14 @@ function LeagueStageView({ data }: { data: CupPageData }) {
     );
 }
 
-function tieAggregateScore(side: CupMatchupSide): number | null {
-    if (side.aggregate !== null) return side.aggregate;
-    const revealedPoints = side.legs.map((leg) => leg.points).filter((points): points is number => points !== null);
-    if (revealedPoints.length === 0) return null;
-    return revealedPoints.reduce((total, points) => total + points, 0);
-}
-
 function stageSubtitle(data: CupPageData): string | undefined {
     const stageLabel = data.activeStage ? CUP_STAGES[data.activeStage].label : null;
-    if (!stageLabel) return undefined;
+    if (!stageLabel || !data.activeStage) return undefined;
     if (data.activeStage === 'league' && data.leagueGameweeks.length > 0) {
         return `${stageLabel} · ${data.leagueGameweeks.map((gw) => `GW${gw}`).join(', ')}`;
     }
     const activeTab = data.stageTabs.find((tab) => tab.stage === data.activeStage);
-    if (data.round?.twoLegged && activeTab && activeTab.gameweeks.length > 0) {
+    if (CUP_STAGES[data.activeStage].twoLegged && activeTab && activeTab.gameweeks.length > 0) {
         return `${stageLabel} · ${activeTab.gameweeks.map((gw) => `GW${gw}`).join(', ')}`;
     }
     return `${stageLabel} · GW${data.gameweek}`;
@@ -518,17 +511,21 @@ function TieCard({
 
             {isOpen && (
                 <div className={styles.tieExpandedPanel}>
-                    {matchup.gameweeks.map((gw, index) => (
-                        <div key={gw} className={styles.tieLegSection}>
-                            <h3 className={styles.tieLegHeading}>
-                                {matchup.twoLegged ? `Leg ${index + 1} · GW${gw}` : `GW${gw}`}
-                            </h3>
-                            <div className={styles.tieLegSides}>
-                                <TieSideLegBreakdown side={matchup.home} leg={homeLegByGw.get(gw)} />
-                                <TieSideLegBreakdown side={matchup.away} leg={awayLegByGw.get(gw)} />
+                    {matchup.home.manager === null && matchup.away.manager === null ? (
+                        <span className={styles.roundStatusMuted}>Managers TBC</span>
+                    ) : (
+                        matchup.gameweeks.map((gw, index) => (
+                            <div key={gw} className={styles.tieLegSection}>
+                                <h3 className={styles.tieLegHeading}>
+                                    {matchup.twoLegged ? `Leg ${index + 1} · GW${gw}` : `GW${gw}`}
+                                </h3>
+                                <div className={styles.tieLegSides}>
+                                    <TieSideLegBreakdown side={matchup.home} leg={homeLegByGw.get(gw)} />
+                                    <TieSideLegBreakdown side={matchup.away} leg={awayLegByGw.get(gw)} />
+                                </div>
                             </div>
-                        </div>
-                    ))}
+                        ))
+                    )}
                 </div>
             )}
         </section>
@@ -584,7 +581,7 @@ function StageMatchups({
                 </p>
             ) : (
                 <>
-                    <div className={styles.leagueToolbar}>
+                    <div className={styles.stageToolbar}>
                         <span className={styles.toolbarHint}>
                             {isTwoLegged ? 'Click any tie to see picks for each leg' : 'Click any tie to see picks'}
                         </span>
