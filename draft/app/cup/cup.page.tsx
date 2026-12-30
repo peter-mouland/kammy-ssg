@@ -7,7 +7,7 @@ import { SelectUser } from '../_shared/components/select-user';
 import { setUserSelection } from '../_shared/features/user-selection/user-selection.utils';
 import styles from './cup.module.css';
 import { buildLeagueTables, type CupLeagueTable } from './lib/cup-leagues';
-import type { CupMatchupSide } from './lib/cup-matchups';
+import type { CupMatchupSide, CupMatchupView } from './lib/cup-matchups';
 import { CUP_STAGES } from './lib/cup-rules';
 import type { CupManagerRoundSummary, CupPageData, CupRevealedPick, CupStageTab } from './types/cup-page-types';
 import type { CupStageId } from './types/cup-types';
@@ -112,6 +112,11 @@ function PickChips({ picks }: { picks: CupRevealedPick[] | null | undefined }) {
     );
 }
 
+function formatPoints(points: number | null | undefined): string {
+    const value = points ?? 0;
+    return `${value} ${value === 1 ? 'pt' : 'pts'}`;
+}
+
 function RoundBreakdown({ round }: { round: CupManagerRoundSummary }) {
     if (round.visibility === 'not_submitted') {
         return (
@@ -144,7 +149,7 @@ function RoundBreakdown({ round }: { round: CupManagerRoundSummary }) {
                     <span className={styles.roundLabel}>GW{round.gameweek}</span>
                     {round.isAutopick && <span className={styles.autopickBadge}>Auto-generated</span>}
                 </div>
-                <span className={styles.roundPoints}>{round.points ?? 0} pts</span>
+                <span className={styles.roundPoints}>{formatPoints(round.points)}</span>
             </div>
             <PickChips picks={round.picks} />
         </div>
@@ -342,33 +347,191 @@ function LeagueStageView({ data }: { data: CupPageData }) {
     );
 }
 
-function RevealedPicksList({ picks, className }: { picks: CupRevealedPick[] | null | undefined; className?: string }) {
-    if (!picks || picks.length === 0) return null;
+function tieAggregateScore(side: CupMatchupSide): number | null {
+    if (side.aggregate !== null) return side.aggregate;
+    const revealedPoints = side.legs.map((leg) => leg.points).filter((points): points is number => points !== null);
+    if (revealedPoints.length === 0) return null;
+    return revealedPoints.reduce((total, points) => total + points, 0);
+}
+
+function stageSubtitle(data: CupPageData): string | undefined {
+    const stageLabel = data.activeStage ? CUP_STAGES[data.activeStage].label : null;
+    if (!stageLabel) return undefined;
+    if (data.activeStage === 'league' && data.leagueGameweeks.length > 0) {
+        return `${stageLabel} · ${data.leagueGameweeks.map((gw) => `GW${gw}`).join(', ')}`;
+    }
+    const activeTab = data.stageTabs.find((tab) => tab.stage === data.activeStage);
+    if (data.round?.twoLegged && activeTab && activeTab.gameweeks.length > 0) {
+        return `${stageLabel} · ${activeTab.gameweeks.map((gw) => `GW${gw}`).join(', ')}`;
+    }
+    return `${stageLabel} · GW${data.gameweek}`;
+}
+
+function TieSideRow({
+    side,
+    gameweeks,
+    twoLegged,
+    isWinner,
+    isMe,
+    showChevron,
+    isOpen,
+}: {
+    side: CupMatchupSide;
+    gameweeks: number[];
+    twoLegged: boolean;
+    isWinner: boolean;
+    isMe: boolean;
+    showChevron: boolean;
+    isOpen: boolean;
+}) {
+    const legByGw = new Map(side.legs.map((leg) => [leg.gameweek, leg]));
+    const isBye = side.manager === null;
+    const aggregate = twoLegged ? tieAggregateScore(side) : null;
+    const nameClass = isBye ? styles.tieSideBye : isWinner ? styles.tieSideWinner : '';
+
     return (
-        <ul className={className ? `${styles.revealedPicks} ${className}` : styles.revealedPicks}>
-            {picks.map((pick, index) => (
-                <li key={`${index}-${pick.code}`} className={styles.revealedPick}>
-                    #{index + 1} {pick.name} ({pick.points})
-                </li>
-            ))}
-        </ul>
+        <span className={styles.tieSideRow}>
+            <span className={styles.tieSideNameGroup}>
+                <span className={`${styles.tieSideName} ${nameClass}`}>{side.name}</span>
+                {isMe && <span className={styles.youBadge}>You</span>}
+                {showChevron && (
+                    <span className={styles.chevron} aria-hidden="true">
+                        {isOpen ? '▴' : '▾'}
+                    </span>
+                )}
+            </span>
+            <span className={styles.scoreColumns}>
+                {gameweeks.map((gw) => (
+                    <RoundScoreCell key={gw} round={legByGw.get(gw)} isActive={!twoLegged} />
+                ))}
+                {twoLegged && (
+                    <span
+                        className={`${styles.totalCol} ${aggregate !== null ? styles.totalPoints : styles.scoreMuted}`}
+                    >
+                        {aggregate ?? '–'}
+                    </span>
+                )}
+            </span>
+        </span>
     );
 }
 
-function sideScore(points: number | null, aggregate: number | null): string {
-    if (aggregate !== null) return `${points ?? 0} (agg ${aggregate})`;
-    return points === null ? '–' : String(points);
+function TieSideLegBreakdown({ side, leg }: { side: CupMatchupSide; leg: CupManagerRoundSummary | undefined }) {
+    if (!side.manager) return null;
+    if (!leg || leg.visibility === 'not_submitted') {
+        return (
+            <div className={styles.tieLegSide}>
+                <div className={styles.roundHeader}>
+                    <span className={styles.roundLabelMuted}>{side.name}</span>
+                    <span className={styles.roundStatusMuted}>Not submitted</span>
+                </div>
+            </div>
+        );
+    }
+
+    if (leg.visibility === 'submitted_hidden') {
+        return (
+            <div className={styles.tieLegSide}>
+                <div className={styles.roundHeader}>
+                    <span className={styles.roundLabel}>{side.name}</span>
+                    <span className={styles.roundStatusHidden}>
+                        <span aria-hidden="true">🔒</span> Submitted · hidden until deadline
+                    </span>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className={styles.tieLegSide}>
+            <div className={styles.roundHeader}>
+                <div className={styles.roundTitleGroup}>
+                    <span className={styles.roundLabel}>{side.name}</span>
+                    {leg.isAutopick && <span className={styles.autopickBadge}>Auto-generated</span>}
+                </div>
+                <span className={styles.roundPoints}>{formatPoints(leg.points)}</span>
+            </div>
+            <PickChips picks={leg.picks} />
+        </div>
+    );
 }
 
-function MatchupSidePicks({ side, align }: { side: CupMatchupSide; align: 'home' | 'away' }) {
-    const hasPicks = (side.picks?.length ?? 0) > 0;
-    if (!hasPicks && !side.isAutopick) return null;
-    const sideClass = align === 'home' ? styles.home : styles.away;
+function TieCard({
+    matchup,
+    stage,
+    selectedUserId,
+    isOpen,
+    onToggle,
+}: {
+    matchup: CupMatchupView;
+    stage: CupStageId | null;
+    selectedUserId: string | null;
+    isOpen: boolean;
+    onToggle: () => void;
+}) {
+    const isHomeMe = selectedUserId !== null && matchup.home.manager === selectedUserId;
+    const isAwayMe = selectedUserId !== null && matchup.away.manager === selectedUserId;
+    const involvesMe = isHomeMe || isAwayMe;
+    const title = stage === 'final' ? 'Grand Final' : `Tie ${matchup.tie + 1}`;
+    const homeLegByGw = new Map(matchup.home.legs.map((leg) => [leg.gameweek, leg]));
+    const awayLegByGw = new Map(matchup.away.legs.map((leg) => [leg.gameweek, leg]));
+
     return (
-        <div className={`${styles.matchupSidePicks} ${sideClass}`}>
-            {side.isAutopick && <span className={styles.autopickBadge}>Auto-generated</span>}
-            <RevealedPicksList picks={side.picks} className={sideClass} />
-        </div>
+        <section className={`${styles.tieCard} ${involvesMe ? styles.tieCardSelected : ''}`}>
+            <div className={styles.tieCardHeader}>
+                <h2 className={styles.tieCardTitle}>{title}</h2>
+                <div className={styles.scoreColumns}>
+                    {matchup.gameweeks.map((gw) => (
+                        <span
+                            key={gw}
+                            className={`${styles.gwCol} ${styles.colHeader} ${matchup.twoLegged ? '' : styles.colHeaderActive}`}
+                        >
+                            GW{gw}
+                        </span>
+                    ))}
+                    {matchup.twoLegged && (
+                        <span className={`${styles.totalCol} ${styles.colHeader} ${styles.colHeaderActive}`}>Agg</span>
+                    )}
+                </div>
+            </div>
+
+            <button type="button" aria-expanded={isOpen} className={styles.tieButton} onClick={onToggle}>
+                <TieSideRow
+                    side={matchup.home}
+                    gameweeks={matchup.gameweeks}
+                    twoLegged={matchup.twoLegged}
+                    isWinner={Boolean(matchup.winner && matchup.winner === matchup.home.manager)}
+                    isMe={isHomeMe}
+                    showChevron
+                    isOpen={isOpen}
+                />
+                <TieSideRow
+                    side={matchup.away}
+                    gameweeks={matchup.gameweeks}
+                    twoLegged={matchup.twoLegged}
+                    isWinner={Boolean(matchup.winner && matchup.winner === matchup.away.manager)}
+                    isMe={isAwayMe}
+                    showChevron={false}
+                    isOpen={isOpen}
+                />
+            </button>
+
+            {isOpen && (
+                <div className={styles.tieExpandedPanel}>
+                    {matchup.gameweeks.map((gw, index) => (
+                        <div key={gw} className={styles.tieLegSection}>
+                            <h3 className={styles.tieLegHeading}>
+                                {matchup.twoLegged ? `Leg ${index + 1} · GW${gw}` : `GW${gw}`}
+                            </h3>
+                            <div className={styles.tieLegSides}>
+                                <TieSideLegBreakdown side={matchup.home} leg={homeLegByGw.get(gw)} />
+                                <TieSideLegBreakdown side={matchup.away} leg={awayLegByGw.get(gw)} />
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+        </section>
     );
 }
 
@@ -379,16 +542,26 @@ function StageMatchups({
     data: CupPageData;
     onSelectGameweek: (gameweek: number) => void;
 }) {
+    const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set());
     const activeTab = data.stageTabs.find((tab) => tab.stage === data.activeStage);
     const label = data.round ? CUP_STAGES[data.round.stage].label : (activeTab?.label ?? '');
     const stageGameweeks = activeTab?.gameweeks ?? [];
     const isTwoLegged = data.round?.twoLegged ?? false;
 
+    function handleToggleTie(key: string) {
+        setExpandedKeys((previous) => {
+            const next = new Set(previous);
+            if (next.has(key)) next.delete(key);
+            else next.add(key);
+            return next;
+        });
+    }
+
     return (
         <div className={styles.knockoutStage}>
-            {stageGameweeks.length > 1 && (
-                <nav className={styles.legSwitcher} aria-label={isTwoLegged ? 'Select leg' : 'Select gameweek'}>
-                    {stageGameweeks.map((gw, index) => {
+            {!isTwoLegged && stageGameweeks.length > 1 && (
+                <nav className={styles.legSwitcher} aria-label="Select gameweek">
+                    {stageGameweeks.map((gw) => {
                         const isSelected = gw === data.selectedGameweek;
                         return (
                             <button
@@ -398,7 +571,7 @@ function StageMatchups({
                                 className={`${styles.legButton} ${isSelected ? styles.legButtonActive : ''}`}
                                 onClick={() => onSelectGameweek(gw)}
                             >
-                                {isTwoLegged ? `Leg ${index + 1} · GW${gw}` : `GW${gw}`}
+                                GW{gw}
                             </button>
                         );
                     })}
@@ -410,44 +583,28 @@ function StageMatchups({
                     The {label} draw hasn&apos;t been generated yet — an admin can create it from the cup admin page.
                 </p>
             ) : (
-                <ul className={styles.matchupList}>
-                    {data.stageMatchups.map((matchup) => {
-                        const hasDetails =
-                            (matchup.home.picks?.length ?? 0) > 0 ||
-                            (matchup.away.picks?.length ?? 0) > 0 ||
-                            matchup.home.isAutopick ||
-                            matchup.away.isAutopick;
-                        return (
-                            <li key={matchup.tie} className={styles.matchupCard}>
-                                <div className={styles.matchup}>
-                                    <span
-                                        className={`${styles.matchupName} ${matchup.winner && matchup.winner === matchup.home.manager ? styles.matchupWinner : ''}`}
-                                    >
-                                        {matchup.home.name}
-                                    </span>
-                                    <span className={styles.matchupScore}>
-                                        {sideScore(matchup.home.points, matchup.home.aggregate)}
-                                    </span>
-                                    <span className={styles.vs}>v</span>
-                                    <span className={styles.matchupScore}>
-                                        {sideScore(matchup.away.points, matchup.away.aggregate)}
-                                    </span>
-                                    <span
-                                        className={`${styles.matchupName} ${matchup.winner && matchup.winner === matchup.away.manager ? styles.matchupWinner : ''}`}
-                                    >
-                                        {matchup.away.name}
-                                    </span>
-                                </div>
-                                {hasDetails && (
-                                    <div className={styles.matchupPicks}>
-                                        <MatchupSidePicks side={matchup.home} align="home" />
-                                        <MatchupSidePicks side={matchup.away} align="away" />
-                                    </div>
-                                )}
-                            </li>
-                        );
-                    })}
-                </ul>
+                <>
+                    <div className={styles.leagueToolbar}>
+                        <span className={styles.toolbarHint}>
+                            {isTwoLegged ? 'Click any tie to see picks for each leg' : 'Click any tie to see picks'}
+                        </span>
+                    </div>
+                    <div className={styles.tieList}>
+                        {data.stageMatchups.map((matchup) => {
+                            const tieKey = `${data.activeStage}:${data.selectedGameweek}:${matchup.tie}`;
+                            return (
+                                <TieCard
+                                    key={tieKey}
+                                    matchup={matchup}
+                                    stage={data.activeStage}
+                                    selectedUserId={data.selectedUserId}
+                                    isOpen={expandedKeys.has(tieKey)}
+                                    onToggle={() => handleToggleTie(tieKey)}
+                                />
+                            );
+                        })}
+                    </div>
+                </>
             )}
         </div>
     );
@@ -478,13 +635,7 @@ export function CupPage() {
         setSearchParams(next);
     }
 
-    const stageLabel = data.activeStage ? CUP_STAGES[data.activeStage].label : null;
-    const subTitle =
-        data.activeStage === 'league' && data.leagueGameweeks.length > 0
-            ? `${stageLabel} · ${data.leagueGameweeks.map((gw) => `GW${gw}`).join(', ')}`
-            : stageLabel
-              ? `${stageLabel}${data.round?.twoLegged ? ` · Leg ${data.round.leg}` : ''} · GW${data.gameweek}`
-              : undefined;
+    const subTitle = stageSubtitle(data);
 
     return (
         <div className={styles.page}>

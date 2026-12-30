@@ -177,4 +177,84 @@ describe('buildStageMatchups', () => {
         expect(hidden?.home.isAutopick).toBe(false);
         expect(hidden?.away.isAutopick).toBe(false);
     });
+
+    it('builds per-leg summaries with independent deadlines for two-legged ties and single-leg ties', () => {
+        const submissions = [
+            { ...sub('a', 24, [1]), submittedByAdmin: true, adminReason: 'autopick' },
+            sub('a', 25, [2]),
+            sub('b', 24, [2]),
+        ];
+
+        const [twoLegged] = buildStageMatchups({
+            ...base,
+            submissions,
+            // Leg 1 (GW24) deadline passed; Leg 2 (GW25) still open.
+            deadlinePassedFor: (gw) => gw === 24,
+        });
+
+        expect(twoLegged?.twoLegged).toBe(true);
+        expect(twoLegged?.gameweeks).toEqual([24, 25]);
+        expect(twoLegged?.home.legs).toEqual([
+            {
+                gameweek: 24,
+                visibility: 'revealed',
+                points: 5,
+                picks: [{ code: 1, name: 'Salah', points: 5 }],
+                isAutopick: true,
+            },
+            {
+                gameweek: 25,
+                visibility: 'submitted_hidden',
+                points: null,
+                picks: null,
+                isAutopick: false,
+            },
+        ]);
+        expect(twoLegged?.away.legs).toEqual([
+            {
+                gameweek: 24,
+                visibility: 'revealed',
+                points: 3,
+                picks: [{ code: 2, name: 'Saka', points: 3 }],
+                isAutopick: false,
+            },
+            {
+                gameweek: 25,
+                visibility: 'not_submitted',
+                points: null,
+                picks: null,
+                isAutopick: false,
+            },
+        ]);
+
+        const playoffRound: CupRound = { stage: 'playoff', leg: 1, gameweek: 26, playersRequired: 4, twoLegged: false };
+        const [singleLeg] = buildStageMatchups({
+            ...base,
+            bracket: [{ stage: 'playoff', tie: 0, home: 'a', away: null, gameweek: 26 }],
+            round: playoffRound,
+            submissions: [sub('a', 26, [1])],
+            deadlinePassedFor: () => true,
+        });
+
+        expect(singleLeg?.twoLegged).toBe(false);
+        expect(singleLeg?.gameweeks).toEqual([26]);
+        expect(singleLeg?.home.legs).toEqual([
+            {
+                gameweek: 26,
+                visibility: 'revealed',
+                points: 7,
+                picks: [{ code: 1, name: 'Salah', points: 7 }],
+                isAutopick: false,
+            },
+        ]);
+        expect(singleLeg?.away.legs).toEqual([
+            {
+                gameweek: 26,
+                visibility: 'not_submitted',
+                points: null,
+                picks: null,
+                isAutopick: false,
+            },
+        ]);
+    });
 });

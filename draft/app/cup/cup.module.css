@@ -475,109 +475,142 @@
     box-shadow: var(--shadow-sm);
 }
 
-.revealedPicks {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-wrap: wrap;
-    align-self: start;
-    gap: var(--spacing-1);
-}
-
-.revealedPick {
-    padding: var(--spacing-1) var(--spacing-2);
-    border-radius: var(--radius-sm);
-    background-color: var(--color-gray-100);
-    color: var(--color-gray-700);
-    font-size: var(--font-xs);
-    font-variant-numeric: tabular-nums;
-}
-
-.matchupList {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+.tieList {
     display: flex;
     flex-direction: column;
-    gap: var(--spacing-2);
+    gap: var(--spacing-3);
 }
 
-.matchupCard {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-2);
-    padding: var(--spacing-3);
+.tieCard {
     border: 1px solid var(--color-gray-200);
     border-radius: var(--radius-lg);
     background-color: var(--color-white);
     box-shadow: var(--shadow-sm);
+    overflow: hidden;
 }
 
-.matchup {
-    display: grid;
-    grid-template-columns: 1fr auto auto auto 1fr;
+.tieCardSelected {
+    box-shadow:
+        inset 3px 0 0 var(--color-primary),
+        var(--shadow-sm);
+}
+
+.tieCardHeader {
+    display: flex;
     align-items: center;
-    gap: var(--spacing-3);
+    justify-content: space-between;
+    gap: var(--spacing-2);
+    padding: var(--spacing-2) var(--spacing-3);
+    background-color: var(--color-gray-50);
+    border-bottom: 1px solid var(--color-gray-200);
 }
 
-.matchupPicks {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--spacing-3);
-    padding-top: var(--spacing-2);
-    border-top: 1px solid var(--color-gray-100);
+.tieCardTitle {
+    margin: 0;
+    color: var(--color-gray-700);
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-semibold);
 }
 
-.matchupSidePicks {
+.tieButton {
     display: flex;
     flex-direction: column;
+    gap: var(--spacing-2);
+    width: 100%;
+    padding: var(--spacing-3);
+    border: none;
+    background-color: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--transition-fast);
+}
+
+.tieButton:hover {
+    background-color: var(--color-gray-50);
+}
+
+.tieCardSelected .tieButton {
+    background-color: var(--color-info-light);
+}
+
+.tieCardSelected .tieButton:hover {
+    background-color: var(--color-primary-light);
+}
+
+.tieSideRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+    width: 100%;
+}
+
+.tieSideNameGroup {
+    display: flex;
+    align-items: center;
     gap: var(--spacing-1);
+    min-width: 0;
 }
 
-.matchupSidePicks.home {
-    grid-column: 1;
-    align-items: flex-end;
-}
-
-.matchupSidePicks.away {
-    grid-column: 2;
-    align-items: flex-start;
-}
-
-.revealedPicks.home {
-    align-self: stretch;
-    justify-content: flex-end;
-}
-
-.revealedPicks.away {
-    align-self: stretch;
-    justify-content: flex-start;
-}
-
-.matchupName {
-    font-weight: var(--font-weight-medium);
+.tieSideName {
     color: var(--color-gray-900);
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-semibold);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.matchupName:first-child {
-    text-align: right;
+.tieSideBye {
+    color: var(--color-gray-400);
+    font-weight: var(--font-weight-medium);
 }
 
-.matchupWinner {
+.tieSideWinner {
     color: var(--color-success-text);
     font-weight: var(--font-weight-bold);
 }
 
-.matchupScore {
-    min-width: var(--spacing-8);
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-gray-700);
+.tieExpandedPanel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-3);
+    padding: var(--spacing-3);
+    background-color: var(--color-gray-50);
+    border-top: 1px solid var(--color-gray-200);
 }
 
-.vs {
-    color: var(--color-gray-400);
+.tieLegSection {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-2);
+    padding-bottom: var(--spacing-3);
+    border-bottom: 1px solid var(--color-gray-200);
+}
+
+.tieLegSection:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+.tieLegHeading {
+    margin: 0;
+    color: var(--color-gray-700);
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-semibold);
+}
+
+.tieLegSides {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-2);
+}
+
+.tieLegSide {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-1);
 }
 
 @media (min-width: 461px) {
@@ -585,11 +618,13 @@
         padding: var(--spacing-4);
     }
 
-    .leagueCardHeader {
+    .leagueCardHeader,
+    .tieCardHeader {
         padding: var(--spacing-2) var(--spacing-4);
     }
 
-    .managerRowButton {
+    .managerRowButton,
+    .tieButton {
         padding: var(--spacing-3) var(--spacing-4);
     }
 
@@ -611,6 +646,10 @@
 
     .expandedPanel {
         padding: var(--spacing-1) var(--spacing-4) var(--spacing-3) var(--spacing-10);
+    }
+
+    .tieExpandedPanel {
+        padding: var(--spacing-3) var(--spacing-4);
     }
 
     .pickChips {
