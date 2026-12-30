@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CupConfig, CupRound } from '../types/cup-types';
 import {
+    buildCupStageTabs,
     getGameweekForStage,
     getOtherLegGameweek,
     getRoundForGameweek,
@@ -179,5 +180,27 @@ describe('getStageGameweeks', () => {
         expect(
             getStageGameweeks(CONFIG, { stage: 'playoff', leg: 1, gameweek: 29, playersRequired: 4, twoLegged: false }),
         ).toEqual([29]);
+    });
+});
+
+describe('buildCupStageTabs', () => {
+    it('builds ordered tabs for configured stages and reflects whether knockout draws exist', () => {
+        const tabs = buildCupStageTabs(CONFIG, [
+            { stage: 'r16', tie: 0, home: 'ann', away: 'bob', winner: null },
+            { stage: 'playoff', tie: 0, home: 'cat', away: 'dan', winner: null, gameweek: 29 },
+        ]);
+        expect(tabs).toEqual([
+            { stage: 'league', label: 'League Stage', gameweeks: [21, 22, 23], hasDraw: true },
+            { stage: 'r16', label: 'Round of 16', gameweeks: [24, 25], hasDraw: true },
+            { stage: 'qf', label: 'Quarter Final', gameweeks: [27, 28], hasDraw: false },
+            { stage: 'sf', label: 'Semi Final', gameweeks: [30, 32], hasDraw: false },
+            { stage: 'final', label: 'Grand Final', gameweeks: [33], hasDraw: false },
+            { stage: 'playoff', label: 'Play-off', gameweeks: [29], hasDraw: true },
+        ]);
+    });
+
+    it('omits Play-off tab when no play-off ties exist and returns empty list for unconfigured cup', () => {
+        expect(buildCupStageTabs(CONFIG).map((tab) => tab.stage)).toEqual(['league', 'r16', 'qf', 'sf', 'final']);
+        expect(buildCupStageTabs(parseCupConfig([]))).toEqual([]);
     });
 });

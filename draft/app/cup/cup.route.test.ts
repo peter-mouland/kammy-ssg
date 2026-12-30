@@ -176,6 +176,24 @@ describe('the cup page loader', () => {
         expect(pageData.selectedGameweek).toBe(2);
     });
 
+    it('returns stage tabs, per-GW league rounds, and honours ?stage=r16', async () => {
+        const leaguePage = await load();
+
+        expect(leaguePage.activeStage).toBe('league');
+        expect(leaguePage.stageTabs.map((tab) => tab.stage)).toEqual(['league', 'r16', 'qf', 'sf', 'final']);
+        expect(leaguePage.leagueGameweeks).toEqual([1, 2, 3]);
+        const ann = leaguePage.rows.find((row) => row.manager === 'ann');
+        expect(ann?.rounds.map((r) => [r.gameweek, r.visibility])).toEqual([
+            [1, 'not_submitted'],
+            [2, 'not_submitted'],
+            [3, 'submitted_hidden'],
+        ]);
+
+        const knockoutPage = await load('?stage=r16');
+        expect(knockoutPage.activeStage).toBe('r16');
+        expect(knockoutPage.round?.stage).toBe('r16');
+    });
+
     it('reads the configured cup rounds from the sheet', async () => {
         const pageData = await load();
 
