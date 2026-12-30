@@ -1,7 +1,7 @@
 /* Location: app/_shared/lib/sheets/player-gw-points.ts */
 
 import type { PlayerGameweekPointsRow } from '../../types/sheets-types';
-import { createAppError } from './utils/common';
+import { clearSheetRange, createAppError, SPREADSHEET_ID } from './utils/common';
 import { readDataFromSheetWithHeaders } from './utils/read-data-from-sheets';
 import { saveDataToSheet } from './utils/write-data-to-sheets';
 
@@ -27,6 +27,14 @@ export async function writePlayerGameweekPoints(
 
         console.log(`📊 Creating sheet with ${headerRows.length} columns for ${dataRows.length} players`);
 
+        // Clear the whole tab first (without an explicit column bound that could exceed grid limits)
+        // so shrinking the player list leaves no stale trailing rows behind.
+        if (SPREADSHEET_ID) {
+            await clearSheetRange({
+                spreadsheetId: SPREADSHEET_ID,
+                range: `'${PLAYER_GW_POINTS_SHEET_NAME}'`,
+            });
+        }
         await saveDataToSheet(PLAYER_GW_POINTS_SHEET_NAME, dataRows, headerRows, { mode: 'overwrite' });
 
         console.log(

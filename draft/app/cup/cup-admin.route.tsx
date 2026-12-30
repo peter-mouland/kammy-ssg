@@ -10,6 +10,7 @@ import { readUserTeams } from '../_shared/lib/sheets/user-teams';
 import { CupAdminPage } from './cup-admin.page';
 import { buildGameweekOptions, parseAndValidateCupConfigForm } from './lib/cup-config';
 import { leagueName } from './lib/cup-leagues';
+import { summarizePointsSheet } from './lib/cup-scoring';
 import { fisherYatesShuffle, pairIntoMatchups, playoffRoundsFromBracket } from './lib/knockout';
 import {
     readCupBracket,
@@ -18,16 +19,15 @@ import {
     writeCupBracket,
     writeCupConfig,
 } from './server/cup-sheets';
-import type { CupAdminPageData, CupGameweekOption } from './types/cup-page-types';
+import {
+    CUP_ADMIN_ACTION_REFRESH_POINTS,
+    type CupAdminActionData,
+    type CupAdminPageData,
+    type CupGameweekOption,
+} from './types/cup-page-types';
 import type { CupConfig } from './types/cup-types';
 
 export const meta: MetaFunction = () => [{ title: 'Cup Admin - Fantasy Football Draft' }];
-
-interface CupAdminActionData {
-    success?: boolean;
-    error?: string;
-    message?: string;
-}
 
 export async function loader(_args: LoaderFunctionArgs) {
     try {
@@ -35,10 +35,13 @@ export async function loader(_args: LoaderFunctionArgs) {
             readCupConfig().catch(() => null),
             readCupBracket().catch(() => []),
             readCupSubmissions(),
-            readPlayerGameweekPointsFromSheet(),
+            readPlayerGameweekPointsFromSheet().catch(() => null),
             readUserTeams(),
         ]);
 
+        const pointsError = pointsRows === null;
+        const resolvedPointsRows = pointsRows ?? [];
+        const pointsSummary = summarizePointsSheet(resolvedPointsRows);
         let qualifiers: CupAdminPageData['qualifiers'] = [];
         let gameweekOptions: CupGameweekOption[] = [];
         let leagues: CupAdminPageData['leagues'] = [];
@@ -60,7 +63,7 @@ export async function loader(_args: LoaderFunctionArgs) {
                     userTeams: eligible,
                     cupConfig: config,
                     submissions,
-                    pointsRows,
+                    pointsRows: resolvedPointsRows,
                 }).qualifiers;
             }
             gameweekOptions = buildGameweekOptions(config, playoffRoundsFromBracket(bracket, { openOnly: true }));
@@ -79,6 +82,8 @@ export async function loader(_args: LoaderFunctionArgs) {
             leagues,
             managerCount,
             divisionsError,
+            pointsError,
+            pointsSummary,
         });
     } catch (error) {
         console.error('Cup admin loader error:', error);
@@ -89,6 +94,8 @@ export async function loader(_args: LoaderFunctionArgs) {
             gameweekOptions: [],
             leagues: [],
             managerCount: 0,
+            pointsError: true,
+            pointsSummary: { playerCount: 0, latestGameweek: null },
         });
     }
 }
@@ -246,6 +253,12 @@ export async function action({ request, context }: ActionFunctionArgs) {
             const stage = String(formData.get('stage') ?? '');
             const { advanceRoundAction } = await import('./server/actions/advance-round.action');
             const result = await advanceRoundAction({ stage });
+            return data<CupAdminActionData>(result);
+        }
+
+        if (actionType === CUP_ADMIN_ACTION_REFRESH_POINTS) {
+            const { refreshCupPointsAction } = await import('./server/actions/refresh-cup-points.action');
+            const result = await refreshCupPointsAction();
             return data<CupAdminActionData>(result);
         }
 

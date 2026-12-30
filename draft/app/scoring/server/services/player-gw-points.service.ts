@@ -24,6 +24,8 @@ import { convertToPlayerGameweekStats } from '../../lib/data-conversion';
 export async function generatePlayerGameweekPointsTable(): Promise<{
     dataRows: PlayerGameweekPointsRow[];
     headerRows: string[];
+    /** Tracked FPL player IDs whose element-summary fetch failed (omitted from batch stats). */
+    failedPlayerIds: number[];
 }> {
     console.log('🔄 Generating Gameweek points data...');
 
@@ -55,6 +57,7 @@ export async function generatePlayerGameweekPointsTable(): Promise<{
 
     const playerIds = filteredFplPlayers.map((p) => p.id);
     const fplPlayerGameweeksById = await fplApiCache.getBatchPlayerDetailedStats(playerIds);
+    const failedPlayerIds = playerIds.filter((id) => !Array.isArray(fplPlayerGameweeksById[id]?.history));
 
     const dataRows: PlayerGameweekPointsRow[] = [];
 
@@ -98,5 +101,5 @@ export async function generatePlayerGameweekPointsTable(): Promise<{
         ),
     ];
 
-    return { headerRows, dataRows };
+    return { headerRows, dataRows, failedPlayerIds };
 }

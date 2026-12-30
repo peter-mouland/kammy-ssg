@@ -16,6 +16,8 @@ const FPL_GAMEWEEK_LIVE_URL = (gameweek: number) => `${FPL_BASE_URL}/event/${gam
 const _FPL_ENTRY_URL = (entryId: number) => `${FPL_BASE_URL}/entry/${entryId}/`;
 const _FPL_ENTRY_HISTORY_URL = (entryId: number) => `${FPL_BASE_URL}/entry/${entryId}/history/`;
 
+const FPL_REQUEST_TIMEOUT_MS = 10_000;
+
 /**
  * FPL API Client - pure data fetching from FPL endpoints
  * No caching or orchestration logic, just HTTP requests
@@ -30,6 +32,7 @@ class FplApi {
                 headers: {
                     'User-Agent': 'Mozilla/5.0 (compatible; Fantasy Football Draft App)',
                 },
+                signal: AbortSignal.timeout(FPL_REQUEST_TIMEOUT_MS),
             });
 
             if (!response.ok) {

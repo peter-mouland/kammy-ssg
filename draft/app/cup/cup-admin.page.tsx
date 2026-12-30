@@ -4,14 +4,12 @@ import { Form, useActionData, useLoaderData, useNavigation } from 'react-router'
 import { PageHeader } from '../_shared/components/page-header';
 import styles from './cup-admin.module.css';
 import { nextKnockoutStage } from './lib/knockout';
-import type { CupAdminPageData } from './types/cup-page-types';
+import {
+    CUP_ADMIN_ACTION_REFRESH_POINTS,
+    type CupAdminActionData,
+    type CupAdminPageData,
+} from './types/cup-page-types';
 import type { CupStageId } from './types/cup-types';
-
-interface CupAdminActionData {
-    success?: boolean;
-    error?: string;
-    message?: string;
-}
 
 export function CupAdminPage() {
     const data = useLoaderData<CupAdminPageData>();
@@ -19,6 +17,8 @@ export function CupAdminPage() {
     const navigation = useNavigation();
     const config = data.config;
     const isBusy = navigation.state !== 'idle';
+    const isRefreshingPoints = isBusy && navigation.formData?.get('actionType') === CUP_ADMIN_ACTION_REFRESH_POINTS;
+    const { playerCount, latestGameweek } = data.pointsSummary;
 
     // Stages with every tie resolved that feed a next round.
     const tiesByStage = new Map<CupStageId, { total: number; resolved: number; next: CupStageId }>();
@@ -161,6 +161,27 @@ export function CupAdminPage() {
                         disabled={isBusy || data.gameweekOptions.length === 0}
                     >
                         Autopick missing teams
+                    </button>
+                </Form>
+            </section>
+
+            <section className={styles.section}>
+                <h2 className={styles.sectionTitle}>Cup points</h2>
+                {data.pointsError ? (
+                    <p className={styles.error}>
+                        Couldn&apos;t read the player-gw-points sheet, so current cup point coverage is unknown.
+                    </p>
+                ) : (
+                    <p className={styles.hint}>
+                        {playerCount > 0 && latestGameweek !== null
+                            ? `Points sheet currently has ${playerCount === 1 ? '1 player' : `${playerCount} players`} up to GW${latestGameweek}. Refresh after a gameweek finishes to pull the latest scores.`
+                            : 'No player gameweek points are populated yet. Refresh points after a gameweek finishes so cup scores update.'}
+                    </p>
+                )}
+                <Form method="post">
+                    <input type="hidden" name="actionType" value={CUP_ADMIN_ACTION_REFRESH_POINTS} />
+                    <button type="submit" className={styles.button} disabled={isBusy}>
+                        {isRefreshingPoints ? 'Refreshing cup points…' : 'Refresh cup points'}
                     </button>
                 </Form>
             </section>

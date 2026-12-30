@@ -8,6 +8,7 @@ import {
     hasGameweekPoints,
     type PlayerPointsRow,
     scoreSubmission,
+    summarizePointsSheet,
 } from './cup-scoring';
 
 const ROWS: PlayerPointsRow[] = [
@@ -102,5 +103,20 @@ describe('scoreSubmission', () => {
     it('treats missing players as zero', () => {
         const map = buildGameweekPointsMap(ROWS, 24);
         expect(scoreSubmission([10, 999], map)).toBe(6);
+    });
+});
+
+describe('summarizePointsSheet', () => {
+    it('returns zero players and null latestGameweek for empty rows', () => {
+        expect(summarizePointsSheet([])).toEqual({ playerCount: 0, latestGameweek: null });
+    });
+
+    it('counts players and finds the highest populated numeric gameweek including double gameweeks', () => {
+        expect(
+            summarizePointsSheet([
+                { playerCode: 10, 'gw-1': 3, 'gw-18-b': 2, 'gw-19': '' },
+                { playerCode: 11, 'gw-17': 0, 'gw-20': '   ' },
+            ]),
+        ).toEqual({ playerCount: 2, latestGameweek: 18 });
     });
 });

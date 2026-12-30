@@ -136,6 +136,19 @@ describe('CUP_CONFIG_CHANGED', () => {
     });
 });
 
+describe('CUP_POINTS_REFRESH', () => {
+    it('clears per-player FPL stats and the Players sheet while leaving other caches intact', () => {
+        dataCache.invalidateMultiple(getInvalidationKeys('CUP_POINTS_REFRESH'));
+
+        expect(dataCache.has(CACHE_KEYS.FPL.PLAYER_STATS('123'))).toBe(false);
+        expect(dataCache.has(CACHE_KEYS.FPL.PLAYER_STATS('456'))).toBe(false);
+        expect(dataCache.has(CACHE_KEYS.SHEETS.PLAYERS)).toBe(false);
+        expect(dataCache.has(CACHE_KEYS.FPL.BOOTSTRAP)).toBe(true);
+        expect(dataCache.has(CACHE_KEYS.SHEETS.CUP)).toBe(true);
+        expect(dataCache.has(CACHE_KEYS.SHEETS.DIVISIONS)).toBe(true);
+    });
+});
+
 describe('invalidatePattern', () => {
     it('clears every key beneath a wildcard prefix', () => {
         dataCache.invalidatePattern('fpl:player-stats:*');
@@ -227,6 +240,7 @@ describe('the invalidation rules stay honest', () => {
             ['CUP_SUBMITTED', getInvalidationKeys('CUP_SUBMITTED')],
             ['CUP_CONFIG_CHANGED', getInvalidationKeys('CUP_CONFIG_CHANGED')],
             ['CUP_BRACKET_UPDATED', getInvalidationKeys('CUP_BRACKET_UPDATED')],
+            ['CUP_POINTS_REFRESH', getInvalidationKeys('CUP_POINTS_REFRESH')],
             ['DRAFT_ACTION', getInvalidationKeys('DRAFT_ACTION', 'leagueOne')],
             ['DRAFT_SYNC_ACTION', getInvalidationKeys('DRAFT_SYNC_ACTION', 'leagueOne')],
             ['SHEETS_CLEAR', getInvalidationKeys('SHEETS_CLEAR', 'leagueOne')],

@@ -139,6 +139,11 @@ export const CACHE_INVALIDATION_RULES = {
     // When an admin edits the knockout bracket
     CUP_BRACKET_UPDATED: [CACHE_KEYS.SHEETS.CUP_BRACKET],
 
+    // When an admin refreshes the player-gw-points sheet for the cup:
+    // drop cached per-player FPL stats (24h TTL) for fresh match history and
+    // the Players sheet so tracked-player edits are re-read against the cached FPL player list.
+    CUP_POINTS_REFRESH: ['fpl:player-stats:', CACHE_KEYS.SHEETS.PLAYERS],
+
     // When draft actions happen - UPDATED for multi-division
     DRAFT_ACTION: (divisionId: string) => [
         CACHE_KEYS.FIREBASE.DRAFT_STATE(divisionId),
