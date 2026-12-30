@@ -87,7 +87,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         ]);
 
         // Resolve which stage tab and gameweek to view:
-        // 1. Explicit ?gameweek=N wins (keeps deep links & knockout leg switches working)
+        // 1. Explicit ?gameweek=N wins (keeps deep links & multi-gameweek play-off switches working)
         // 2. Explicit ?stage=... selects that stage tab's active/first gameweek
         // 3. Default: current gameweek if it is a cup or play-off gameweek, else first cup gameweek.
         const playoffRounds = playoffRoundsFromBracket(bracket);

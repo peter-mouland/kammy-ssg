@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { CupConfig, CupMatchup, CupRound, CupSubmissionStatus, ProcessedCupSheetData } from '../types/cup-types';
-import { buildStageMatchups } from './cup-matchups';
+import { buildStageMatchups, tieAggregateScore } from './cup-matchups';
 import type { PlayerPointsRow } from './cup-scoring';
 
 const CONFIG: CupConfig = {
@@ -256,5 +256,97 @@ describe('buildStageMatchups', () => {
                 isAutopick: false,
             },
         ]);
+    });
+
+    it('builds single-leg Grand Final ties and deduplicates misconfigured duplicate knockout gameweeks', () => {
+        const finalRound: CupRound = { stage: 'final', leg: 1, gameweek: 33, playersRequired: 6, twoLegged: false };
+        const [finalTie] = buildStageMatchups({
+            ...base,
+            bracket: [{ stage: 'final', tie: 0, home: 'a', away: 'b' }],
+            round: finalRound,
+            submissions: [sub('a', 33, [1])],
+            pointsRows: [{ playerCode: 1, 'gw-33': 11 }],
+            deadlinePassedFor: () => true,
+        });
+
+        expect(finalTie?.twoLegged).toBe(false);
+        expect(finalTie?.gameweeks).toEqual([33]);
+        expect(finalTie?.home.legs).toEqual([
+            {
+                gameweek: 33,
+                visibility: 'revealed',
+                points: 11,
+                picks: [{ code: 1, name: 'Salah', points: 11 }],
+                isAutopick: false,
+            },
+        ]);
+
+        const [deduped] = buildStageMatchups({
+            ...base,
+            cupConfig: { ...CONFIG, r16: [24, 24] },
+            round: { stage: 'r16', leg: 1, gameweek: 24, playersRequired: 4, twoLegged: true },
+            submissions: [sub('a', 24, [1])],
+            deadlinePassedFor: () => true,
+        });
+        expect(deduped?.gameweeks).toEqual([24]);
+        expect(deduped?.home.legs).toHaveLength(1);
+    });
+});
+
+describe('tieAggregateScore', () => {
+    it('returns full aggregate, running revealed sum including 0 pts, or null when unrevealed/BYE', () => {
+        expect(
+            tieAggregateScore({
+                manager: 'a',
+                name: 'Alice',
+                points: 10,
+                aggregate: 15,
+                picks: null,
+                isAutopick: false,
+                legs: [],
+            }),
+        ).toBe(15);
+
+        expect(
+            tieAggregateScore({
+                manager: 'a',
+                name: 'Alice',
+                points: 0,
+                aggregate: null,
+                picks: [],
+                isAutopick: false,
+                legs: [
+                    { gameweek: 24, visibility: 'revealed', points: 0, picks: [], isAutopick: false },
+                    { gameweek: 25, visibility: 'submitted_hidden', points: null, picks: null, isAutopick: false },
+                ],
+            }),
+        ).toBe(0);
+
+        expect(
+            tieAggregateScore({
+                manager: 'a',
+                name: 'Alice',
+                points: null,
+                aggregate: null,
+                picks: null,
+                isAutopick: false,
+                legs: [
+                    { gameweek: 24, visibility: 'submitted_hidden', points: null, picks: null, isAutopick: false },
+                    { gameweek: 25, visibility: 'not_submitted', points: null, picks: null, isAutopick: false },
+                ],
+            }),
+        ).toBeNull();
+
+        expect(
+            tieAggregateScore({
+                manager: null,
+                name: 'BYE',
+                points: null,
+                aggregate: null,
+                picks: null,
+                isAutopick: false,
+                legs: [{ gameweek: 24, visibility: 'not_submitted', points: null, picks: null, isAutopick: false }],
+            }),
+        ).toBeNull();
     });
 });

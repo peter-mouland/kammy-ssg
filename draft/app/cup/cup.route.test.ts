@@ -345,14 +345,107 @@ describe('the cup page loader', () => {
         expect(pageData.activeStage).toBe('playoff');
         expect(pageData.round?.stage).toBe('playoff');
         expect(pageData.stageMatchups).toHaveLength(1);
+        expect(pageData.stageMatchups[0]?.twoLegged).toBe(false);
+        expect(pageData.stageMatchups[0]?.gameweeks).toEqual([11]);
         expect(pageData.stageMatchups[0]?.home.points).toBe(12);
         expect(pageData.stageMatchups[0]?.home.picks).toEqual([{ code: 118748, name: 'Salah', points: 12 }]);
         expect(pageData.stageMatchups[0]?.home.isAutopick).toBe(false);
+        expect(pageData.stageMatchups[0]?.home.legs).toEqual([
+            {
+                gameweek: 11,
+                visibility: 'revealed',
+                points: 12,
+                picks: [{ code: 118748, name: 'Salah', points: 12 }],
+                isAutopick: false,
+            },
+        ]);
         expect(pageData.stageMatchups[0]?.away.points).toBe(5);
         expect(pageData.stageMatchups[0]?.away.isAutopick).toBe(true);
         expect(pageData.stageMatchups[0]?.away.picks).toEqual([
             { code: 223340, name: 'Saliba', points: 5 },
             { code: 226182, name: 'Bogle', points: 0 },
+        ]);
+    });
+
+    it('builds two-legged knockout ties with independent Leg 1 / Leg 2 deadlines in the loader', async () => {
+        dataCache.clear();
+        await dataCache.get(CACHE_KEYS.FPL.EVENTS, async () => [
+            gameweek(1, PLAYED[0]),
+            gameweek(2, PLAYED[1]),
+            gameweek(3, FINISHED),
+            // Leg 1 (GW4) has passed; Leg 2 (GW5) is still open.
+            gameweek(4, FINISHED),
+            gameweek(5, FUTURE),
+        ]);
+        await dataCache.get(CACHE_KEYS.FPL.PLAYERS, async () => []);
+        server.use(
+            allTabs({
+                CupBracket: [
+                    ['Stage', 'Tie', 'Home', 'Away', 'HomeAggregate', 'AwayAggregate', 'Winner'],
+                    ['r16', '0', 'ann', 'bob', '', '', ''],
+                ],
+                Cup: [
+                    CUP_TAB[0],
+                    [
+                        'Y',
+                        '2026-08-12T10:00:00Z',
+                        'ann',
+                        'premierLeague',
+                        '4',
+                        'r16',
+                        '1',
+                        '118748',
+                        'TRUE',
+                        'autopick',
+                    ],
+                    ['Y', '2026-08-19T10:00:00Z', 'ann', 'premierLeague', '5', 'r16', '2', '223340', 'FALSE', ''],
+                    ['Y', '2026-08-12T10:00:00Z', 'bob', 'championship', '4', 'r16', '1', '223340', 'FALSE', ''],
+                ],
+                'player-gw-points': [
+                    ['playerCode', 'webName', 'position', 'teamName', 'gw-4', 'gw-5'],
+                    ['118748', 'Salah', 'mid', 'Liverpool', '14', '9'],
+                    ['223340', 'Saliba', 'cb', 'Arsenal', '6', '8'],
+                ],
+            }),
+        );
+
+        const pageData = await load('?stage=r16');
+        const [tie] = pageData.stageMatchups;
+
+        expect(pageData.activeStage).toBe('r16');
+        expect(tie?.twoLegged).toBe(true);
+        expect(tie?.gameweeks).toEqual([4, 5]);
+        expect(tie?.home.legs).toEqual([
+            {
+                gameweek: 4,
+                visibility: 'revealed',
+                points: 14,
+                picks: [{ code: 118748, name: 'Salah', points: 14 }],
+                isAutopick: true,
+            },
+            {
+                gameweek: 5,
+                visibility: 'submitted_hidden',
+                points: null,
+                picks: null,
+                isAutopick: false,
+            },
+        ]);
+        expect(tie?.away.legs).toEqual([
+            {
+                gameweek: 4,
+                visibility: 'revealed',
+                points: 6,
+                picks: [{ code: 223340, name: 'Saliba', points: 6 }],
+                isAutopick: false,
+            },
+            {
+                gameweek: 5,
+                visibility: 'not_submitted',
+                points: null,
+                picks: null,
+                isAutopick: false,
+            },
         ]);
     });
 

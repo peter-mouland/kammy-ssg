@@ -17,7 +17,7 @@ export interface CupRevealedPick {
     points: number;
 }
 
-/** One manager's submission state and revealed picks for a single league gameweek. */
+/** One manager's submission state and revealed picks for a single league gameweek or knockout leg. */
 export interface CupManagerRoundSummary {
     gameweek: number;
     visibility: CupTeamVisibility;
@@ -87,7 +87,7 @@ export interface CupPageData {
     /** One standings table per generated league. Empty until leagues are generated. */
     leagueTables: CupLeagueTable[];
     bracket: CupMatchup[];
-    /** The gameweek being viewed (used by knockout leg switching and deep links). */
+    /** The gameweek being viewed (used by multi-gameweek play-off switching and deep links). */
     selectedGameweek: number;
     /** Head-to-head matchups for the viewed knockout or play-off stage (empty for the league stage). */
     stageMatchups: CupMatchupView[];

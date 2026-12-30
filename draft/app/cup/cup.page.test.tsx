@@ -347,7 +347,7 @@ describe('CupPage', () => {
                         manager: 'bob',
                         name: 'Bob',
                         points: 14,
-                        aggregate: 20,
+                        aggregate: 15,
                         picks: [{ code: 201, name: 'Palmer', points: 14 }],
                         isAutopick: true,
                         legs: [
@@ -361,8 +361,8 @@ describe('CupPage', () => {
                             {
                                 gameweek: 25,
                                 visibility: 'revealed',
-                                points: 6,
-                                picks: [{ code: 202, name: 'Foden', points: 6 }],
+                                points: 1,
+                                picks: [{ code: 202, name: 'Foden', points: 1 }],
                                 isAutopick: false,
                             },
                         ],
@@ -375,30 +375,47 @@ describe('CupPage', () => {
         const Stub = createRoutesStub([{ path: '/cup', loader: () => data, Component: CupPage }]);
         render(<Stub initialEntries={['/cup?stage=r16']} />);
 
+        const tieButton = await screen.findByRole('button', { name: /Ann.*Bob/ });
         await waitFor(() => {
+            expect(screen.getByRole('heading', { name: 'Tie 1' })).toBeDefined();
             expect(screen.getByText('GW24')).toBeDefined();
             expect(screen.getByText('GW25')).toBeDefined();
             expect(screen.getByText('Agg')).toBeDefined();
             expect(screen.getByText('30')).toBeDefined();
-            expect(screen.getByText('20')).toBeDefined();
+            expect(screen.getByText('15')).toBeDefined();
             expect(screen.getByText('You')).toBeDefined();
+            expect(within(tieButton).getByText('Ann').className).toContain(styles.tieSideWinner);
+            expect(within(tieButton).getByText('Bob').className).not.toContain(styles.tieSideWinner);
             expect(screen.queryByRole('button', { name: /Leg 1/ })).toBeNull();
             // Picks are collapsed by default.
             expect(screen.queryByText('Salah')).toBeNull();
             expect(screen.queryByText('Palmer')).toBeNull();
         });
 
-        fireEvent.click(screen.getByRole('button', { name: /Ann.*Bob/ }));
+        expect(tieButton.getAttribute('aria-expanded')).toBe('false');
+
+        fireEvent.click(tieButton);
 
         await waitFor(() => {
+            expect(tieButton.getAttribute('aria-expanded')).toBe('true');
             expect(screen.getByText('Leg 1 · GW24')).toBeDefined();
             expect(screen.getByText('Leg 2 · GW25')).toBeDefined();
             expect(screen.getByText('Salah')).toBeDefined();
             expect(screen.getByText('Saka')).toBeDefined();
             expect(screen.getByText('Palmer')).toBeDefined();
             expect(screen.getByText('Foden')).toBeDefined();
+            // Singular vs plural point formatting.
+            expect(screen.getByText('1 pt')).toBeDefined();
+            expect(screen.getByText('18 pts')).toBeDefined();
             // Auto-generated badge appears only once (Bob's Leg 1, not Leg 2 or Ann).
             expect(screen.getAllByText('Auto-generated')).toHaveLength(1);
+        });
+
+        // Clicking again collapses the tie card.
+        fireEvent.click(tieButton);
+        await waitFor(() => {
+            expect(tieButton.getAttribute('aria-expanded')).toBe('false');
+            expect(screen.queryByText('Salah')).toBeNull();
         });
     });
 
@@ -460,6 +477,7 @@ describe('CupPage', () => {
         render(<Stub initialEntries={['/cup?stage=final']} />);
 
         await waitFor(() => {
+            expect(screen.getByRole('heading', { name: 'Grand Final' })).toBeDefined();
             expect(screen.getByText('GW33')).toBeDefined();
             expect(screen.queryByText('Agg')).toBeNull();
             expect(screen.queryByText('Salah')).toBeNull();
@@ -473,7 +491,7 @@ describe('CupPage', () => {
         });
     });
 
-    it('shows running aggregate after Leg 1 while Leg 2 is open and skips BYE sides in expanded picks', async () => {
+    it('shows running aggregate after Leg 1 while Leg 2 is open, skips BYE sides, and handles TBC ties', async () => {
         const data = makePageData({
             activeStage: 'r16',
             stageTabs: [
@@ -526,6 +544,36 @@ describe('CupPage', () => {
                     },
                     winner: 'ann',
                 },
+                {
+                    tie: 1,
+                    twoLegged: true,
+                    gameweeks: [24, 25],
+                    home: {
+                        manager: null,
+                        name: 'BYE',
+                        points: null,
+                        aggregate: null,
+                        picks: null,
+                        isAutopick: false,
+                        legs: [
+                            { gameweek: 24, visibility: 'not_submitted', points: null, picks: null, isAutopick: false },
+                            { gameweek: 25, visibility: 'not_submitted', points: null, picks: null, isAutopick: false },
+                        ],
+                    },
+                    away: {
+                        manager: null,
+                        name: 'BYE',
+                        points: null,
+                        aggregate: null,
+                        picks: null,
+                        isAutopick: false,
+                        legs: [
+                            { gameweek: 24, visibility: 'not_submitted', points: null, picks: null, isAutopick: false },
+                            { gameweek: 25, visibility: 'not_submitted', points: null, picks: null, isAutopick: false },
+                        ],
+                    },
+                    winner: null,
+                },
             ],
         });
 
@@ -536,7 +584,7 @@ describe('CupPage', () => {
             expect(screen.getByText('Round of 16 · GW24, GW25')).toBeDefined();
             // Running aggregate matches revealed Leg 1 score (18 appears in GW24 and Agg).
             expect(screen.getAllByText('18')).toHaveLength(2);
-            expect(screen.getByText('BYE')).toBeDefined();
+            expect(screen.getByText('Submitted, hidden until deadline')).toBeDefined();
         });
 
         fireEvent.click(screen.getByRole('button', { name: /Ann.*BYE/ }));
@@ -546,6 +594,11 @@ describe('CupPage', () => {
             expect(screen.getByText(/Submitted · hidden until deadline/i)).toBeDefined();
             // BYE side must not render a "Not submitted" row in the expanded breakdown.
             expect(screen.queryByText('Not submitted')).toBeNull();
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: /BYE.*BYE/ }));
+        await waitFor(() => {
+            expect(screen.getByText('Managers TBC')).toBeDefined();
         });
     });
 });
