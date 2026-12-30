@@ -40,10 +40,6 @@
     scrollbar-width: none;
 }
 
-.stageTabs::-webkit-scrollbar {
-    display: none;
-}
-
 .stageTab {
     padding: var(--spacing-2) var(--spacing-3);
     border: none;
@@ -63,14 +59,14 @@
     color: var(--color-gray-900);
 }
 
+.stageTabPending {
+    color: var(--color-gray-400);
+}
+
 .stageTabActive {
     border-bottom-color: var(--color-primary);
     color: var(--color-primary-hover);
     font-weight: var(--font-weight-semibold);
-}
-
-.stageTabPending {
-    color: var(--color-gray-400);
 }
 
 .notice {
@@ -186,7 +182,7 @@
 }
 
 .leagueItemSelected {
-    border-left: 3px solid var(--color-primary);
+    box-shadow: inset 3px 0 0 var(--color-primary);
     background-color: var(--color-info-light);
 }
 
@@ -209,6 +205,10 @@
     background-color: var(--color-gray-50);
 }
 
+.leagueItemSelected .managerRowButton:hover {
+    background-color: var(--color-primary-light);
+}
+
 .managerIdentity {
     display: flex;
     align-items: center;
@@ -226,6 +226,7 @@
 }
 
 .managerText {
+    display: block;
     min-width: 0;
 }
 

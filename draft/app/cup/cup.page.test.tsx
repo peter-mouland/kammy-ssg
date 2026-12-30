@@ -68,10 +68,8 @@ function makePageData(overrides: Partial<CupPageData> = {}): CupPageData {
         ],
         standings: [{ manager: 'ann', points: 27, autopickCount: 1, disqualified: false, rank: 1 }],
         leagueTables: [],
-        qualifiers: [],
         bracket: [],
         selectedGameweek: 21,
-        gameweekOptions: [{ gameweek: 21, label: 'League Stage · GW21' }],
         stageMatchups: [],
         userTeams: [
             {
@@ -95,6 +93,7 @@ describe('CupPage', () => {
         await waitFor(() => {
             expect(screen.getByRole('tab', { name: 'League Stage' })).toBeDefined();
             expect(screen.getByRole('tab', { name: 'Round of 16' })).toBeDefined();
+            expect(screen.getByRole('tabpanel')).toBeDefined();
             expect(screen.queryByLabelText('Round')).toBeNull();
             expect(screen.getByRole('link', { name: 'Submit my team' }).getAttribute('href')).toBe('/cup/submit');
             expect(screen.getByText('GW18')).toBeDefined();
@@ -121,9 +120,8 @@ describe('CupPage', () => {
         });
     });
 
-    it('renders generated league tables without Overall column and supports Show all GW picks toggle', async () => {
+    it('renders generated league tables without Overall or Qualifiers, supports Show all GW picks toggle without duplicating expanded picks', async () => {
         const data = makePageData({
-            qualifiers: [{ manager: 'ann', userName: 'Ann', rank: 1 }],
             leagueTables: [
                 {
                     name: 'League A',
@@ -188,10 +186,121 @@ describe('CupPage', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Show all GW21 picks' }));
 
         await waitFor(() => {
-            expect(screen.getByText('Salah')).toBeDefined();
+            expect(screen.getAllByText('Salah')).toHaveLength(1);
             expect(screen.getByText('Saka')).toBeDefined();
             expect(screen.queryByText('Enzo')).toBeNull();
             expect(screen.queryByText('Auto-generated')).toBeNull();
+        });
+
+        // Expanding a row while Show all GW21 picks is active must not render duplicate picks.
+        fireEvent.click(screen.getByRole('button', { name: /Ann/ }));
+        await waitFor(() => {
+            expect(screen.getAllByText('Salah')).toHaveLength(1);
+            expect(screen.getByText('Enzo')).toBeDefined();
+        });
+    });
+
+    it('hides the Show all picks toggle before any league gameweek is revealed', async () => {
+        const data = makePageData({
+            activeLeagueGameweek: 18,
+            rows: [
+                {
+                    manager: 'ann',
+                    userName: 'Ann',
+                    teamName: 'Ann',
+                    division: 'premierLeague',
+                    visibility: 'submitted_hidden',
+                    players: null,
+                    picks: null,
+                    points: null,
+                    isAutopick: false,
+                    rounds: [
+                        { gameweek: 18, visibility: 'submitted_hidden', points: null, picks: null, isAutopick: false },
+                        { gameweek: 21, visibility: 'not_submitted', points: null, picks: null, isAutopick: false },
+                    ],
+                },
+            ],
+        });
+
+        const Stub = createRoutesStub([{ path: '/cup', loader: () => data, Component: CupPage }]);
+        render(<Stub initialEntries={['/cup']} />);
+
+        await waitFor(() => {
+            expect(screen.getByText('All Managers')).toBeDefined();
+            expect(screen.queryByRole('button', { name: /Show all GW/i })).toBeNull();
+            expect(screen.getByText('Submitted, hidden until deadline')).toBeDefined();
+        });
+    });
+
+    it('switches stage tabs and renders undrawn pending knockout tabs with active styling (not pending gray)', async () => {
+        const Stub = createRoutesStub([
+            {
+                path: '/cup',
+                loader: ({ request }) => {
+                    const url = new URL(request.url);
+                    if (url.searchParams.get('stage') === 'r16') {
+                        return makePageData({
+                            activeStage: 'r16',
+                            round: { stage: 'r16', leg: 1, gameweek: 24, playersRequired: 4, twoLegged: true },
+                            gameweek: 24,
+                            selectedGameweek: 24,
+                            stageMatchups: [],
+                        });
+                    }
+                    return makePageData();
+                },
+                Component: CupPage,
+            },
+        ]);
+        render(<Stub initialEntries={['/cup']} />);
+
+        await waitFor(() => expect(screen.getByRole('tab', { name: 'Round of 16' })).toBeDefined());
+        fireEvent.click(screen.getByRole('tab', { name: 'Round of 16' }));
+
+        await waitFor(() => {
+            const r16Tab = screen.getByRole('tab', { name: 'Round of 16' });
+            expect(r16Tab.getAttribute('aria-selected')).toBe('true');
+            expect(r16Tab.className).toContain(styles.stageTabActive);
+            expect(r16Tab.className).not.toContain(styles.stageTabPending);
+            expect(screen.getByText(/The Round of 16 draw hasn't been generated yet/i)).toBeDefined();
+            expect(screen.getByRole('button', { name: 'Leg 1 · GW24' }).getAttribute('aria-pressed')).toBe('true');
+            expect(screen.getByRole('button', { name: 'Leg 2 · GW25' }).getAttribute('aria-pressed')).toBe('false');
+        });
+    });
+
+    it('labels multi-gameweek Play-off switcher buttons by GW (not Leg 1 / Leg 2)', async () => {
+        const Stub = createRoutesStub([
+            {
+                path: '/cup',
+                loader: ({ request }) => {
+                    const gw = Number(new URL(request.url).searchParams.get('gameweek') ?? 26);
+                    return makePageData({
+                        activeStage: 'playoff',
+                        stageTabs: [
+                            { stage: 'league', label: 'League Stage', gameweeks: [18, 21, 23], hasDraw: true },
+                            { stage: 'playoff', label: 'Play-off', gameweeks: [26, 29], hasDraw: true },
+                        ],
+                        round: { stage: 'playoff', leg: 1, gameweek: gw, playersRequired: 4, twoLegged: false },
+                        gameweek: gw,
+                        selectedGameweek: gw,
+                        stageMatchups: [],
+                    });
+                },
+                Component: CupPage,
+            },
+        ]);
+        render(<Stub initialEntries={['/cup?stage=playoff']} />);
+
+        await waitFor(() => {
+            expect(screen.getByRole('navigation', { name: 'Select gameweek' })).toBeDefined();
+            expect(screen.getByRole('button', { name: 'GW26' }).getAttribute('aria-pressed')).toBe('true');
+            expect(screen.getByRole('button', { name: 'GW29' }).getAttribute('aria-pressed')).toBe('false');
+            expect(screen.queryByRole('button', { name: /Leg 1/ })).toBeNull();
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'GW29' }));
+        await waitFor(() => {
+            expect(screen.getByRole('button', { name: 'GW29' }).getAttribute('aria-pressed')).toBe('true');
         });
     });
 

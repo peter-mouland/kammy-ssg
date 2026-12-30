@@ -129,8 +129,6 @@ const server = setupServer(googleAuthHandler, allTabs());
 /** The FPL reads sit behind Firestore; seed them through the real cache API. */
 async function seedFpl(gw3End?: string, players: Partial<EnhancedPlayerData>[] = []) {
     await dataCache.get(CACHE_KEYS.FPL.EVENTS, async () => events(gw3End));
-    await dataCache.get(CACHE_KEYS.FPL.FIXTURES, async () => []);
-    await dataCache.get(CACHE_KEYS.FPL.TEAMS, async () => [{ code: 14, name: 'Liverpool', id: 1, short_name: 'LIV' }]);
     await dataCache.get(CACHE_KEYS.FPL.PLAYERS, async () => players);
 }
 
@@ -169,14 +167,15 @@ describe('the cup page loader', () => {
         expect(pageData.selectedGameweek).toBe(3);
     });
 
-    // An explicit ?gameweek always wins -- that is what the gameweek selector sends.
-    it('honours an explicit ?gameweek', async () => {
-        const pageData = await load('?gameweek=2');
+    // An explicit ?gameweek always wins -- that is what the leg switcher and deep links send.
+    it('honours an explicit ?gameweek even when ?stage is also supplied', async () => {
+        const pageData = await load('?gameweek=2&stage=r16');
 
         expect(pageData.selectedGameweek).toBe(2);
+        expect(pageData.activeStage).toBe('league');
     });
 
-    it('returns stage tabs, per-GW league rounds, and honours ?stage=r16', async () => {
+    it('returns stage tabs, per-GW league rounds, honours ?stage=r16, and ignores unknown ?stage values', async () => {
         const leaguePage = await load();
 
         expect(leaguePage.activeStage).toBe('league');
@@ -192,6 +191,10 @@ describe('the cup page loader', () => {
         const knockoutPage = await load('?stage=r16');
         expect(knockoutPage.activeStage).toBe('r16');
         expect(knockoutPage.round?.stage).toBe('r16');
+
+        const bogusStagePage = await load('?stage=bogus');
+        expect(bogusStagePage.activeStage).toBe('league');
+        expect(bogusStagePage.selectedGameweek).toBe(3);
     });
 
     it('reads the configured cup rounds from the sheet', async () => {
@@ -286,10 +289,6 @@ describe('the cup page loader', () => {
     it('degrades gracefully to player-gw-points names when FPL players cache is unavailable', async () => {
         dataCache.clear();
         await dataCache.get(CACHE_KEYS.FPL.EVENTS, async () => events(FINISHED));
-        await dataCache.get(CACHE_KEYS.FPL.FIXTURES, async () => []);
-        await dataCache.get(CACHE_KEYS.FPL.TEAMS, async () => [
-            { code: 14, name: 'Liverpool', id: 1, short_name: 'LIV' },
-        ]);
         // Leave CACHE_KEYS.FPL.PLAYERS unseeded so getPlayersByCode() rejects/degrades to {}.
 
         const pageData = await load('?gameweek=3');
@@ -301,13 +300,9 @@ describe('the cup page loader', () => {
         ]);
     });
 
-    it('includes play-off rounds in the selector and scores play-off matchups once revealed', async () => {
+    it('includes a Play-off stage tab and scores play-off matchups via ?stage=playoff once revealed', async () => {
         dataCache.clear();
         await dataCache.get(CACHE_KEYS.FPL.EVENTS, async () => [...events(FINISHED), gameweek(11, FINISHED)]);
-        await dataCache.get(CACHE_KEYS.FPL.FIXTURES, async () => []);
-        await dataCache.get(CACHE_KEYS.FPL.TEAMS, async () => [
-            { code: 14, name: 'Liverpool', id: 1, short_name: 'LIV' },
-        ]);
         await dataCache.get(CACHE_KEYS.FPL.PLAYERS, async () => [{ code: 226182, web_name: 'Bogle' }]);
         server.use(
             allTabs({
@@ -339,11 +334,15 @@ describe('the cup page loader', () => {
             }),
         );
 
-        const pageData = await load('?gameweek=11');
+        const pageData = await load('?stage=playoff');
 
-        expect(pageData.gameweekOptions.some((opt) => opt.gameweek === 11 && opt.label.includes('Play-off'))).toBe(
-            true,
-        );
+        expect(pageData.stageTabs.find((tab) => tab.stage === 'playoff')).toEqual({
+            stage: 'playoff',
+            label: 'Play-off',
+            gameweeks: [11],
+            hasDraw: true,
+        });
+        expect(pageData.activeStage).toBe('playoff');
         expect(pageData.round?.stage).toBe('playoff');
         expect(pageData.stageMatchups).toHaveLength(1);
         expect(pageData.stageMatchups[0]?.home.points).toBe(12);

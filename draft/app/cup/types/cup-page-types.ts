@@ -77,7 +77,7 @@ export interface CupPageData {
     stageTabs: CupStageTab[];
     /** Configured league-stage gameweeks in ascending order (columns of the persistent league tables). */
     leagueGameweeks: number[];
-    /** Highlighted league gameweek (latest revealed, or first configured when none revealed yet). */
+    /** Highlighted league gameweek (latest revealed GW with picks, else latest revealed, else first configured). */
     activeLeagueGameweek: number | null;
     round: CupRound | null;
     gameweek: number;
@@ -86,11 +86,9 @@ export interface CupPageData {
     standings: CupStanding[];
     /** One standings table per generated league. Empty until leagues are generated. */
     leagueTables: CupLeagueTable[];
-    qualifiers: CupQualifier[];
     bracket: CupMatchup[];
-    /** The gameweek being viewed, and all selectable cup gameweeks. */
+    /** The gameweek being viewed (used by knockout leg switching and deep links). */
     selectedGameweek: number;
-    gameweekOptions: CupGameweekOption[];
     /** Head-to-head matchups for the viewed knockout or play-off stage (empty for the league stage). */
     stageMatchups: CupMatchupView[];
     /** Manager selection (shared cup header). */

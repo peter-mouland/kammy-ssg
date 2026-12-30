@@ -10,7 +10,7 @@ import { readDivisions } from '../_shared/lib/sheets/divisions';
 import { readPlayerGameweekPointsFromSheet } from '../_shared/lib/sheets/player-gw-points';
 import { readUserTeams } from '../_shared/lib/sheets/user-teams';
 import { CupPage } from './cup.page';
-import { buildCupStageTabs } from './lib/cup-config';
+import { buildCupStageTabs, isValidGameweek, resolveCupRounds } from './lib/cup-config';
 import { isDeadlinePassed } from './lib/cup-deadlines';
 import { buildStageMatchups } from './lib/cup-matchups';
 import { buildPlayerNameMap } from './lib/cup-scoring';
@@ -39,10 +39,8 @@ const EMPTY: CupPageData = {
     rows: [],
     standings: [],
     leagueTables: [],
-    qualifiers: [],
     bracket: [],
     selectedGameweek: 0,
-    gameweekOptions: [],
     stageMatchups: [],
     userTeams: [],
     selectedUserId: null,
@@ -92,13 +90,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
         // 1. Explicit ?gameweek=N wins (keeps deep links & knockout leg switches working)
         // 2. Explicit ?stage=... selects that stage tab's active/first gameweek
         // 3. Default: current gameweek if it is a cup or play-off gameweek, else first cup gameweek.
-        const { resolveCupRounds } = await import('./lib/cup-config');
         const playoffRounds = playoffRoundsFromBracket(bracket);
         const stageTabs = buildCupStageTabs(cupConfig, bracket);
         const cupGameweeks = [
             ...resolveCupRounds(cupConfig).map((round) => round.gameweek),
             ...playoffRounds.map((round) => round.gameweek),
-        ].filter((gw) => Number.isInteger(gw) && gw > 0);
+        ].filter(isValidGameweek);
         const searchParams = new URL(request.url).searchParams;
         const requestedGw = Number.parseInt(searchParams.get('gameweek') ?? '', 10);
         const requestedStage = searchParams.get('stage') as CupStageId | null;
@@ -106,7 +103,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
         const stageTab = requestedStage ? stageTabs.find((tab) => tab.stage === requestedStage) : undefined;
         let selectedGameweek: number;
-        if (Number.isInteger(requestedGw) && requestedGw > 0) {
+        if (isValidGameweek(requestedGw)) {
             selectedGameweek = requestedGw;
         } else if (stageTab) {
             selectedGameweek = stageTab.gameweeks.includes(currentId)

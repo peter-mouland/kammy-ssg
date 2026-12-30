@@ -5,17 +5,6 @@ import type { FplFixtureData, FplTeam, GameWeekData } from '../../_shared/lib/fp
 import type { CupRound } from '../types/cup-types';
 import { isDeadlinePassed } from './cup-deadlines';
 
-/** A single real-world fixture shown at the top of the cup page for a gameweek. */
-export interface CupFixture {
-    home: string;
-    away: string;
-    kickoff: string;
-    started: boolean;
-    finished: boolean;
-    homeScore: number | null;
-    awayScore: number | null;
-}
-
 /** One match from a club's point of view, matching Transfers' fixture pill format. */
 export interface CupStageMatch {
     opponent: string;
@@ -41,22 +30,6 @@ export interface CupStageTeamGameweek {
 }
 
 export type CupStageFixturesByTeamCode = Record<number, CupStageTeamGameweek[]>;
-
-/** The fixtures for one gameweek, with team ids resolved to short names. */
-export function buildCupFixtures(fixtures: FplFixtureData[], teams: FplTeam[], gameweek: number): CupFixture[] {
-    const nameById = new Map(teams.map((team) => [team.id, team.short_name]));
-    return fixtures
-        .filter((fixture) => fixture.event === gameweek)
-        .map((fixture) => ({
-            home: nameById.get(fixture.team_h) ?? String(fixture.team_h),
-            away: nameById.get(fixture.team_a) ?? String(fixture.team_a),
-            kickoff: fixture.kickoff_time,
-            started: fixture.started,
-            finished: fixture.finished,
-            homeScore: fixture.started ? fixture.team_h_score : null,
-            awayScore: fixture.started ? fixture.team_a_score : null,
-        }));
-}
 
 /**
  * Column metadata for every gameweek in the viewed cup stage.

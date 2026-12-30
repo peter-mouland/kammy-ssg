@@ -6,6 +6,7 @@ import { PageHeader } from '../_shared/components/page-header';
 import { SelectUser } from '../_shared/components/select-user';
 import { setUserSelection } from '../_shared/features/user-selection/user-selection.utils';
 import styles from './cup.module.css';
+import { buildLeagueTables, type CupLeagueTable } from './lib/cup-leagues';
 import type { CupMatchupSide } from './lib/cup-matchups';
 import { CUP_STAGES } from './lib/cup-rules';
 import type { CupManagerRoundSummary, CupPageData, CupRevealedPick, CupStageTab } from './types/cup-page-types';
@@ -14,11 +15,48 @@ import type { CupStageId } from './types/cup-types';
 interface LeagueRowModel {
     manager: string;
     userName: string;
-    teamName: string;
     subtitle?: string;
     points: number;
     disqualified: boolean;
     rounds: CupManagerRoundSummary[];
+}
+
+function buildLeagueCards(data: CupPageData): { title: string; rows: LeagueRowModel[] }[] {
+    let tables: CupLeagueTable[] = data.leagueTables;
+    if (tables.length === 0) {
+        const managerInfo = new Map(
+            data.rows.map((row) => [
+                row.manager,
+                {
+                    userName: row.userName,
+                    teamName: row.teamName,
+                    visibility: row.visibility,
+                    points: row.points,
+                    picks: row.picks,
+                    isAutopick: row.isAutopick,
+                    rounds: row.rounds,
+                },
+            ]),
+        );
+        const [allManagers] = buildLeagueTables({
+            leagues: [data.rows.map((row) => row.manager)],
+            standings: data.standings,
+            managerInfo,
+        });
+        tables = allManagers ? [{ ...allManagers, name: 'All Managers' }] : [];
+    }
+
+    return tables.map((league) => ({
+        title: league.name,
+        rows: league.entries.map((entry) => ({
+            manager: entry.manager,
+            userName: entry.userName,
+            subtitle: entry.teamName !== entry.userName ? entry.teamName : undefined,
+            points: entry.points,
+            disqualified: entry.disqualified,
+            rounds: entry.rounds,
+        })),
+    }));
 }
 
 function StageTabs({
@@ -35,13 +73,16 @@ function StageTabs({
         <div className={styles.stageTabs} role="tablist" aria-label="Cup stages">
             {tabs.map((tab) => {
                 const isActive = tab.stage === activeStage;
+                const stateClass = isActive ? styles.stageTabActive : tab.hasDraw ? '' : styles.stageTabPending;
                 return (
                     <button
                         key={tab.stage}
+                        id={`cup-tab-${tab.stage}`}
                         type="button"
                         role="tab"
                         aria-selected={isActive}
-                        className={`${styles.stageTab} ${isActive ? styles.stageTabActive : ''} ${tab.hasDraw ? '' : styles.stageTabPending}`}
+                        aria-controls={`cup-panel-${tab.stage}`}
+                        className={`${styles.stageTab} ${stateClass}`}
                         onClick={() => onSelectStage(tab.stage)}
                     >
                         {tab.label}
@@ -88,7 +129,9 @@ function RoundBreakdown({ round }: { round: CupManagerRoundSummary }) {
             <div className={styles.roundRow}>
                 <div className={styles.roundHeader}>
                     <span className={styles.roundLabel}>GW{round.gameweek}</span>
-                    <span className={styles.roundStatusHidden}>🔒 Submitted · hidden until deadline</span>
+                    <span className={styles.roundStatusHidden}>
+                        <span aria-hidden="true">🔒</span> Submitted · hidden until deadline
+                    </span>
                 </div>
             </div>
         );
@@ -115,7 +158,8 @@ function RoundScoreCell({ round, isActive }: { round: CupManagerRoundSummary | u
     if (round.visibility === 'submitted_hidden') {
         return (
             <span className={`${styles.gwCol} ${styles.scoreHidden}`} title="Submitted · hidden until deadline">
-                🔒
+                <span aria-hidden="true">🔒</span>
+                <span className="u-sr-only">Submitted, hidden until deadline</span>
             </span>
         );
     }
@@ -169,7 +213,6 @@ function LeagueCard({
                     const isMe = selectedUserId === row.manager;
                     const roundByGw = new Map(row.rounds.map((r) => [r.gameweek, r]));
                     const activeRound = activeLeagueGameweek !== null ? roundByGw.get(activeLeagueGameweek) : undefined;
-                    const showSubtitle = Boolean(row.subtitle && row.subtitle !== row.userName);
 
                     return (
                         <div
@@ -182,9 +225,9 @@ function LeagueCard({
                                 className={styles.managerRowButton}
                                 onClick={() => onToggleRow(rowKey)}
                             >
-                                <div className={styles.managerIdentity}>
+                                <span className={styles.managerIdentity}>
                                     <span className={styles.leaguePos}>{index + 1}</span>
-                                    <div className={styles.managerText}>
+                                    <span className={styles.managerText}>
                                         <span className={styles.managerNameLine}>
                                             <span className={styles.managerName}>{row.userName}</span>
                                             {isMe && <span className={styles.youBadge}>You</span>}
@@ -193,10 +236,10 @@ function LeagueCard({
                                                 {isOpen ? '▴' : '▾'}
                                             </span>
                                         </span>
-                                        {showSubtitle && <span className={styles.teamName}>{row.subtitle}</span>}
-                                    </div>
-                                </div>
-                                <div className={styles.scoreColumns}>
+                                        {row.subtitle && <span className={styles.teamName}>{row.subtitle}</span>}
+                                    </span>
+                                </span>
+                                <span className={styles.scoreColumns}>
                                     {leagueGameweeks.map((gw) => (
                                         <RoundScoreCell
                                             key={gw}
@@ -205,7 +248,7 @@ function LeagueCard({
                                         />
                                     ))}
                                     <span className={`${styles.totalCol} ${styles.totalPoints}`}>{row.points}</span>
-                                </div>
+                                </span>
                             </button>
 
                             {!isOpen &&
@@ -248,56 +291,16 @@ function LeagueStageView({ data }: { data: CupPageData }) {
         });
     }
 
-    const standingByManager = new Map(data.standings.map((standing) => [standing.manager, standing]));
-    const cards: { title: string; rows: LeagueRowModel[] }[] =
-        data.leagueTables.length > 0
-            ? data.leagueTables.map((league) => ({
-                  title: league.name,
-                  rows: league.entries.map((entry) => ({
-                      manager: entry.manager,
-                      userName: entry.userName,
-                      teamName: entry.teamName,
-                      subtitle: entry.teamName !== entry.userName ? entry.teamName : undefined,
-                      points: entry.points,
-                      disqualified: entry.disqualified,
-                      rounds: entry.rounds,
-                  })),
-              }))
-            : [
-                  {
-                      title: 'All Managers',
-                      rows: [...data.rows]
-                          .map((row) => {
-                              const standing = standingByManager.get(row.manager);
-                              return {
-                                  manager: row.manager,
-                                  userName: row.userName,
-                                  teamName: row.teamName,
-                                  subtitle: row.teamName !== row.userName ? row.teamName : undefined,
-                                  points: standing?.points ?? 0,
-                                  disqualified: standing?.disqualified ?? false,
-                                  rank: standing?.rank ?? null,
-                                  rounds: row.rounds,
-                              };
-                          })
-                          .sort((a, b) => {
-                              if (a.disqualified !== b.disqualified) return a.disqualified ? 1 : -1;
-                              if (b.points !== a.points) return b.points - a.points;
-                              if (a.rank !== b.rank) {
-                                  if (a.rank === null) return 1;
-                                  if (b.rank === null) return -1;
-                                  return a.rank - b.rank;
-                              }
-                              return a.userName.localeCompare(b.userName);
-                          }),
-                  },
-              ];
-
+    const cards = buildLeagueCards(data);
     const activeGw = data.activeLeagueGameweek;
     const hasRevealedActiveGw =
         activeGw !== null &&
         cards.some((card) =>
-            card.rows.some((row) => row.rounds.some((r) => r.gameweek === activeGw && r.visibility === 'revealed')),
+            card.rows.some((row) =>
+                row.rounds.some(
+                    (r) => r.gameweek === activeGw && r.visibility === 'revealed' && (r.picks?.length ?? 0) > 0,
+                ),
+            ),
         );
 
     return (
@@ -378,22 +381,24 @@ function StageMatchups({
 }) {
     const activeTab = data.stageTabs.find((tab) => tab.stage === data.activeStage);
     const label = data.round ? CUP_STAGES[data.round.stage].label : (activeTab?.label ?? '');
-    const legGameweeks = activeTab?.gameweeks ?? [];
+    const stageGameweeks = activeTab?.gameweeks ?? [];
+    const isTwoLegged = data.round?.twoLegged ?? false;
 
     return (
         <div className={styles.knockoutStage}>
-            {legGameweeks.length > 1 && (
-                <nav className={styles.legSwitcher} aria-label="Select leg">
-                    {legGameweeks.map((gw, index) => {
+            {stageGameweeks.length > 1 && (
+                <nav className={styles.legSwitcher} aria-label={isTwoLegged ? 'Select leg' : 'Select gameweek'}>
+                    {stageGameweeks.map((gw, index) => {
                         const isSelected = gw === data.selectedGameweek;
                         return (
                             <button
                                 key={gw}
                                 type="button"
+                                aria-pressed={isSelected}
                                 className={`${styles.legButton} ${isSelected ? styles.legButtonActive : ''}`}
                                 onClick={() => onSelectGameweek(gw)}
                             >
-                                Leg {index + 1} · GW{gw}
+                                {isTwoLegged ? `Leg ${index + 1} · GW${gw}` : `GW${gw}`}
                             </button>
                         );
                     })}
@@ -503,11 +508,17 @@ export function CupPage() {
             {data.hasConfig ? (
                 <>
                     <StageTabs tabs={data.stageTabs} activeStage={data.activeStage} onSelectStage={handleStageChange} />
-                    {isKnockout ? (
-                        <StageMatchups data={data} onSelectGameweek={handleGameweekChange} />
-                    ) : (
-                        <LeagueStageView data={data} />
-                    )}
+                    <div
+                        role="tabpanel"
+                        id={data.activeStage ? `cup-panel-${data.activeStage}` : undefined}
+                        aria-labelledby={data.activeStage ? `cup-tab-${data.activeStage}` : undefined}
+                    >
+                        {isKnockout ? (
+                            <StageMatchups data={data} onSelectGameweek={handleGameweekChange} />
+                        ) : (
+                            <LeagueStageView data={data} />
+                        )}
+                    </div>
                 </>
             ) : (
                 <p className={styles.notice}>
