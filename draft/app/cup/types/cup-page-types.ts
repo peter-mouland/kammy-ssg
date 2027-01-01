@@ -146,8 +146,10 @@ export interface CupSubmitPageData {
     /** Map of playerCode -> gameweek for players already used in completed (revealed) rounds of this stage. */
     usedPlayersByGameweek: Record<number, number>;
     submissionOpen: boolean;
-    /** True once this round's deadline has passed (distinguishes past rounds from upcoming windows). */
+    /** True once this round's deadline has passed (distinguishes past rounds from undrawn stages). */
     deadlinePassed: boolean;
+    /** Why submission is closed when `submissionOpen` is false. */
+    submissionClosedReason?: 'deadline_passed' | 'stage_not_open' | 'not_in_draw' | null;
     deadline: string | null;
     /** The gameweek being submitted for, and all selectable cup gameweeks. */
     selectedGameweek: number;

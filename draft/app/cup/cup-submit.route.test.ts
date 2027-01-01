@@ -314,7 +314,8 @@ describe('/cup/submit loader — projected squad', () => {
         await dataCache.get(CACHE_KEYS.FPL.EVENTS, async () => [
             makeEvent(1, '2020-01-01T00:00:00Z', '2020-01-02T00:00:00Z'), // deadline passed
             makeEvent(2, '2020-01-02T00:00:00Z', '2099-01-01T00:00:00Z'), // currently open
-            makeEvent(3, '2099-01-01T00:00:00Z', '2099-02-01T00:00:00Z'), // upcoming (not open, not passed)
+            makeEvent(3, '2099-01-01T00:00:00Z', '2099-02-01T00:00:00Z'), // future league GW (open while stage is open)
+            makeEvent(4, '2099-02-01T00:00:00Z', '2099-03-01T00:00:00Z'), // undrawn R16 (closed until drawn)
         ]);
         await dataCache.get(CACHE_KEYS.FPL.TEAMS, async () => []);
         await dataCache.get(CACHE_KEYS.FPL.FIXTURES, async () => []);
@@ -354,7 +355,18 @@ describe('/cup/submit loader — projected squad', () => {
 
         store.append('Cup', [
             ['CONFIRMED', '2020-01-01T10:00:00Z', 'ann', 'premierLeague', '1', 'league', '1', '101', 'FALSE', ''],
-            ['PENDING', '2026-01-05T10:00:00Z', 'ann', 'premierLeague', '2', 'league', '1', '102,103,104,105', 'FALSE', ''],
+            [
+                'PENDING',
+                '2026-01-05T10:00:00Z',
+                'ann',
+                'premierLeague',
+                '2',
+                'league',
+                '1',
+                '102,103,104,105',
+                'FALSE',
+                '',
+            ],
         ]);
 
         // Viewing open GW2: hasExistingSubmission is true, submitted player codes are absent, closed GW1 is in usedPlayersByGameweek.
@@ -365,11 +377,17 @@ describe('/cup/submit loader — projected squad', () => {
         expect('existingPlayers' in gw2).toBe(false);
         expect(gw2.usedPlayersByGameweek).toEqual({ 101: 1 });
 
-        // Viewing upcoming GW3: closed GW1 is still revealed, open GW2's picks are NOT leaked, deadlinePassed is false.
+        // Viewing future league GW3: open immediately so managers can submit all league legs, while GW2's picks stay hidden.
         const gw3 = await load('?userId=ann&gameweek=3');
-        expect(gw3.submissionOpen).toBe(false);
+        expect(gw3.submissionOpen).toBe(true);
         expect(gw3.deadlinePassed).toBe(false);
         expect(gw3.usedPlayersByGameweek).toEqual({ 101: 1 });
+
+        // Viewing undrawn R16 GW4 while League is open: stays closed until the draw is made.
+        const gw4 = await load('?userId=ann&gameweek=4');
+        expect(gw4.submissionOpen).toBe(false);
+        expect(gw4.deadlinePassed).toBe(false);
+        expect(gw4.submissionClosedReason).toBe('stage_not_open');
 
         // Route action forwards a non-empty submissionId on successful submit.
         const form = new FormData();

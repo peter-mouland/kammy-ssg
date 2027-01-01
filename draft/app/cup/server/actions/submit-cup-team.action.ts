@@ -6,11 +6,11 @@ import { readDivisions } from '../../../_shared/lib/sheets/divisions';
 import { readUserTeams } from '../../../_shared/lib/sheets/user-teams';
 import type { DivisionId } from '../../../_shared/types/league-types';
 import { getRoundForGameweek } from '../../lib/cup-config';
-import { isDeadlinePassed, isSubmissionOpen } from '../../lib/cup-deadlines';
-import { CUP_STAGES, isKnockoutStage } from '../../lib/cup-rules';
+import { evaluateSubmissionWindow, isDeadlinePassed } from '../../lib/cup-deadlines';
+import { CUP_STAGES } from '../../lib/cup-rules';
 import { buildCupCatalogPlayers } from '../../lib/cup-squad';
 import { findUsedPlayers, formatOutOfSquadReason, validateCupSubmission } from '../../lib/cup-submission';
-import { isManagerInStageDraw, openPlayoffRounds } from '../../lib/knockout';
+import { openPlayoffRounds } from '../../lib/knockout';
 import type { CupRound, CupStageId, ProcessedCupSheetData } from '../../types/cup-types';
 import { addCupSubmission, readCupBracket, readCupConfig, readCupSubmissions } from '../cup-sheets';
 import { getProjectedCupSquad } from '../cup-squad.server';
@@ -61,7 +61,11 @@ export async function handleCupSubmission(input: {
     // fails CLOSED: a gameweek missing from the calendar is refused, not waved through.
     const events = await fplApiCache.getFplEvents();
     const gameweekData = events.find((event) => event.fplEvent.id === gameweek);
-    if (!gameweekData || !isSubmissionOpen(gameweekData)) {
+    if (!gameweekData) {
+        return { success: false, error: 'The submission window for this round has closed.' };
+    }
+    const window = evaluateSubmissionWindow({ round, gameweek: gameweekData, bracket, manager });
+    if (window.closedReason === 'deadline_passed') {
         return { success: false, error: 'The submission window for this round has closed.' };
     }
 
@@ -73,8 +77,15 @@ export async function handleCupSubmission(input: {
         return { success: false, error: 'You are not entered in the cup.' };
     }
 
-    // In knockout stages, only managers paired on the bracket for that stage may submit.
-    if (isKnockoutStage(round.stage) && !isManagerInStageDraw(bracket, round.stage, manager)) {
+    // Knockout/play-off stages stay closed until drawn on the bracket, and only
+    // managers paired in that stage may submit.
+    if (window.closedReason === 'stage_not_open') {
+        return {
+            success: false,
+            error: `Submissions for ${CUP_STAGES[round.stage].label} are not open yet — the draw hasn't been made.`,
+        };
+    }
+    if (window.closedReason === 'not_in_draw') {
         return { success: false, error: `You are not in the ${CUP_STAGES[round.stage].label} draw.` };
     }
 
