@@ -201,6 +201,67 @@ describe('getCupSubmitData squad picker', () => {
         expect(pageData.squadGameweek).toBe(21);
     });
 
+    it('opens future league gameweeks ahead of time while keeping undrawn knockout stages closed', async () => {
+        const futureGw = (id: number) =>
+            ({
+                fplEvent: { id, deadline_time: '2099-01-01T11:00:00Z', finished: false },
+                start: new Date('2098-01-01T00:00:00Z'),
+                end: new Date('2099-01-01T11:00:00Z'),
+            }) as unknown as GameWeekData;
+        const now = new Date('2026-06-01T00:00:00Z');
+
+        // Future league GW is open even before its `start`.
+        const leagueData = await getCupSubmitData({
+            userTeams: USER_TEAMS,
+            selectedUser: USER_TEAMS[0],
+            gameweekData: futureGw(22),
+            cupConfig: CONFIG,
+            submissions: [],
+            bracket: [],
+            now,
+        });
+        expect(leagueData.submissionOpen).toBe(true);
+        expect(leagueData.submissionClosedReason).toBeNull();
+
+        // Undrawn R16 stays closed while League is open.
+        const undrawnR16 = await getCupSubmitData({
+            userTeams: USER_TEAMS,
+            selectedUser: USER_TEAMS[0],
+            gameweekData: futureGw(24),
+            cupConfig: CONFIG,
+            submissions: [],
+            bracket: [],
+            now,
+        });
+        expect(undrawnR16.submissionOpen).toBe(false);
+        expect(undrawnR16.submissionClosedReason).toBe('stage_not_open');
+
+        // Once R16 is drawn, drawn managers can submit for future Leg 2 while non-drawn managers stay closed.
+        const r16Bracket = [{ stage: 'r16' as const, tie: 0, home: 'ann', away: 'cat' }];
+        const drawnR16Leg2 = await getCupSubmitData({
+            userTeams: USER_TEAMS,
+            selectedUser: USER_TEAMS[0], // ann
+            gameweekData: futureGw(25),
+            cupConfig: CONFIG,
+            submissions: [],
+            bracket: r16Bracket,
+            now,
+        });
+        expect(drawnR16Leg2.submissionOpen).toBe(true);
+
+        const eliminatedR16 = await getCupSubmitData({
+            userTeams: USER_TEAMS,
+            selectedUser: USER_TEAMS[1], // bob
+            gameweekData: futureGw(24),
+            cupConfig: CONFIG,
+            submissions: [],
+            bracket: r16Bracket,
+            now,
+        });
+        expect(eliminatedR16.submissionOpen).toBe(false);
+        expect(eliminatedR16.submissionClosedReason).toBe('not_in_draw');
+    });
+
     it('tracks hasExistingSubmission while ignoring trailing REJECTED rows and never exposes submitted player codes (#203)', async () => {
         const gameweekData = {
             fplEvent: { id: 21, deadline_time: '2099-01-01T11:00:00Z', finished: false },

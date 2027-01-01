@@ -115,17 +115,22 @@ const server = setupServer(googleAuthHandler, ...handlers);
 const SQUAD = [101, 102, 103, 104];
 
 /** Seed the gameweek calendar, with gameweek 3's window set open or closed. */
+const FUTURE_START = { start: '2098-01-01T00:00:00Z', end: '2099-01-01T00:00:00Z' };
+
 const seed = (window: { start: string; end: string }) =>
     dataCache.get(CACHE_KEYS.FPL.EVENTS, async () => [
         gameweek(1),
         gameweek(2),
         gameweek(3, window),
         gameweek(4, OPEN),
-        gameweek(5, OPEN),
+        gameweek(5, FUTURE_START),
+        gameweek(6, OPEN),
     ]);
 
 /** Submitting reaches Firestore if it gets far enough; surface that as an error string. */
-const submit = (over: Partial<Parameters<typeof action.handleCupSubmission>[0]> = {}): Promise<action.CupSubmissionResult> =>
+const submit = (
+    over: Partial<Parameters<typeof action.handleCupSubmission>[0]> = {},
+): Promise<action.CupSubmissionResult> =>
     action
         .handleCupSubmission({ manager: 'ann', division: 'premierLeague', gameweek: 3, players: SQUAD, ...over })
         .catch((error: Error) => ({ success: false, error: error.message, message: undefined }));
@@ -162,6 +167,22 @@ describe('handleCupSubmission — the submission window', () => {
         const result = await submit();
 
         expect(result.error).not.toMatch(/closed/i);
+    });
+
+    it('lets a manager submit for a future league gameweek before its previous deadline passes', async () => {
+        await seed(FUTURE_START);
+
+        const result = await submit({ gameweek: 3 });
+
+        expect(result.error).not.toMatch(/closed|not open/i);
+    });
+
+    it('lets a drawn manager submit for a future second leg once the knockout stage draw exists', async () => {
+        await seed(OPEN);
+
+        const result = await submit({ manager: 'ann', gameweek: 5 }); // R16 Leg 2 has FUTURE_START
+
+        expect(result.error).not.toMatch(/closed|not open|not in the/i);
     });
 
     // A gameweek with no calendar entry must not be treated as open by default.
@@ -201,6 +222,15 @@ describe('handleCupSubmission — eligibility and knockout guards', () => {
 
         expect(result.success).toBe(false);
         expect(result.error).toMatch(/not entered in the cup/i);
+    });
+
+    it('refuses an undrawn knockout stage (e.g. QF while only R16 is drawn)', async () => {
+        await seed(OPEN);
+
+        const result = await submit({ manager: 'ann', gameweek: 6 }); // QF has no ties on CupBracket
+
+        expect(result.success).toBe(false);
+        expect(result.error).toMatch(/quarter final.*not open yet/i);
     });
 
     it('refuses an eliminated manager submitting for a knockout round', async () => {

@@ -6,7 +6,7 @@ import type { FplFixtureData, FplTeam, GameWeekData } from '../../_shared/lib/fp
 import type { ManagerId, UserTeamsSheetData } from '../../_shared/types/league-types';
 import type { EnhancedPlayerData } from '../../_shared/types/player-types';
 import { buildGameweekOptions, getLeagueGameweeks, getRoundForGameweek, getStageGameweeks } from '../lib/cup-config';
-import { isDeadlinePassed, isSubmissionOpen } from '../lib/cup-deadlines';
+import { evaluateSubmissionWindow, isDeadlinePassed } from '../lib/cup-deadlines';
 import { buildCupStageGameweeks, buildStageFixturesByTeamCode } from '../lib/cup-fixtures';
 import { buildLeagueTables } from '../lib/cup-leagues';
 import { buildManagerRoundSummary } from '../lib/cup-matchups';
@@ -33,7 +33,7 @@ import type {
     CupQualifier,
     CupSubmitPageData,
 } from '../types/cup-page-types';
-import type { CupConfig, CupRound, ProcessedCupSheetData } from '../types/cup-types';
+import type { CupConfig, CupMatchup, CupRound, ProcessedCupSheetData } from '../types/cup-types';
 import { getProjectedCupSquad } from './cup-squad.server';
 
 /**
@@ -257,6 +257,8 @@ export async function getCupSubmitData(input: {
     selectionGameweekData?: GameWeekData | null;
     cupConfig: CupConfig;
     submissions: ProcessedCupSheetData[];
+    /** Current knockout bracket, used to check whether a knockout stage draw is open. */
+    bracket?: CupMatchup[];
     /** Full season events, used to mark completed legs in the stage fixture header. */
     events?: GameWeekData[];
     /** Season fixtures, used to populate per-player stage fixture strips. */
@@ -276,6 +278,7 @@ export async function getCupSubmitData(input: {
         selectionGameweekData,
         cupConfig,
         submissions,
+        bracket = [],
         events = [],
         fplFixtures = [],
         teams = [],
@@ -285,8 +288,16 @@ export async function getCupSubmitData(input: {
     const now = input.now ?? clockNow();
     const gameweek = gameweekData.fplEvent.id;
     const round = getRoundForGameweek(cupConfig, gameweek, extraRounds);
-    const submissionOpen = isSubmissionOpen(gameweekData, now);
-    const deadlinePassed = isDeadlinePassed(gameweekData, now);
+    const window = evaluateSubmissionWindow({
+        round,
+        gameweek: gameweekData,
+        bracket,
+        manager: selectedUser?.userId ?? null,
+        now,
+    });
+    const submissionOpen = window.open;
+    const deadlinePassed = window.deadlinePassed;
+    const submissionClosedReason = window.closedReason;
     const rawDeadline = gameweekData.fplEvent.deadline_time;
     const deadline = typeof rawDeadline === 'string' ? rawDeadline : rawDeadline.toISOString();
 
@@ -311,6 +322,7 @@ export async function getCupSubmitData(input: {
         usedPlayersByGameweek: {},
         submissionOpen,
         deadlinePassed,
+        submissionClosedReason,
         deadline,
         selectedGameweek: gameweek,
         gameweekOptions,

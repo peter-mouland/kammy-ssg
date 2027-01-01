@@ -136,6 +136,11 @@ export function nextPlayoffTie(bracket: CupMatchup[]): number {
     );
 }
 
+/** Whether a knockout stage has been drawn on the bracket (at least one tie with a manager). */
+export function hasStageDraw(bracket: CupMatchup[], stage: CupStageId): boolean {
+    return bracket.some((matchup) => matchup.stage === stage && (matchup.home !== null || matchup.away !== null));
+}
+
 /** Whether a manager is drawn in a given knockout stage on the bracket. */
 export function isManagerInStageDraw(bracket: CupMatchup[], stage: CupStageId, manager: ManagerId): boolean {
     return bracket.some((matchup) => matchup.stage === stage && (matchup.home === manager || matchup.away === manager));

@@ -279,7 +279,9 @@ function CupSubmitPicker({
             )}
             {!data.submissionOpen && !data.deadlinePassed && (
                 <p className={styles.notice}>
-                    Submissions for this round open after the previous gameweek&apos;s deadline.
+                    {data.submissionClosedReason === 'not_in_draw'
+                        ? `You are not in the ${CUP_STAGES[data.round.stage].label} draw.`
+                        : `Submissions for ${CUP_STAGES[data.round.stage].label} open once the draw has been made.`}
                 </p>
             )}
             {data.submissionOpen && data.hasExistingSubmission && !justSubmitted && (

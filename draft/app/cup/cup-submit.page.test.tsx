@@ -321,22 +321,52 @@ describe('CupSubmitPage', () => {
         expect((screen.getByRole('button', { name: /Saka/ }) as HTMLButtonElement).disabled).toBe(true);
         unmountPast();
 
-        const UpcomingStub = createRoutesStub([
+        const UndrawnKnockoutStub = createRoutesStub([
             {
                 path: '/cup/submit',
                 loader: () =>
-                    makeData(3, 'ann', { submissionOpen: false, deadlinePassed: false, hasExistingSubmission: false }),
+                    makeData(24, 'ann', {
+                        round: { stage: 'r16', leg: 1, gameweek: 24, playersRequired: 4, twoLegged: true },
+                        submissionOpen: false,
+                        deadlinePassed: false,
+                        submissionClosedReason: 'stage_not_open',
+                        hasExistingSubmission: false,
+                    }),
                 Component: CupSubmitPage,
             },
         ]);
 
-        const { unmount: unmountUpcoming } = render(<UpcomingStub initialEntries={['/cup/submit?gameweek=3']} />);
+        const { unmount: unmountUndrawn } = render(
+            <UndrawnKnockoutStub initialEntries={['/cup/submit?gameweek=24']} />,
+        );
         await waitFor(() => {
-            expect(screen.getByText(/submissions for this round open after the previous gameweek/i)).toBeDefined();
+            expect(screen.getByText(/submissions for round of 16 open once the draw has been made/i)).toBeDefined();
         });
         expect(screen.queryByText(/deadline for this round has passed/i)).toBeNull();
         expect((screen.getByRole('button', { name: /Saka/ }) as HTMLButtonElement).disabled).toBe(true);
-        unmountUpcoming();
+        unmountUndrawn();
+
+        const NotInDrawStub = createRoutesStub([
+            {
+                path: '/cup/submit',
+                loader: () =>
+                    makeData(24, 'bob', {
+                        round: { stage: 'r16', leg: 1, gameweek: 24, playersRequired: 4, twoLegged: true },
+                        submissionOpen: false,
+                        deadlinePassed: false,
+                        submissionClosedReason: 'not_in_draw',
+                        hasExistingSubmission: false,
+                    }),
+                Component: CupSubmitPage,
+            },
+        ]);
+
+        const { unmount: unmountNotInDraw } = render(<NotInDrawStub initialEntries={['/cup/submit?gameweek=24']} />);
+        await waitFor(() => {
+            expect(screen.getByText(/you are not in the round of 16 draw/i)).toBeDefined();
+        });
+        expect((screen.getByRole('button', { name: /Saka/ }) as HTMLButtonElement).disabled).toBe(true);
+        unmountNotInDraw();
 
         const EmptyStub = createRoutesStub([
             {
